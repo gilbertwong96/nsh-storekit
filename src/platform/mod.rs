@@ -19,7 +19,6 @@ pub(crate) fn default_backend() -> Arc<dyn Backend> {
     }
 }
 
-#[allow(dead_code)] // wired into the native module entry in Task 5
 pub(crate) fn start_update_events() -> Result<(), StoreKitError> {
     #[cfg(any(target_os = "ios", target_os = "macos"))]
     {

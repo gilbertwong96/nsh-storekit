@@ -113,7 +113,6 @@ impl StoreKitError {
         self
     }
 
-    #[allow(dead_code)] // used by the native module in Task 5
     pub(crate) fn into_js(self) -> JsError {
         JsError::Error(self.message.clone()).with_code(self.code())
     }

@@ -186,7 +186,6 @@ impl Backend for AppleBackend {
 
 /// Starts Swift's `Transaction.updates` listener once. The native module calls
 /// this from its `#[native_module]` entry before the app launches.
-#[allow(dead_code)] // wired into the native module entry in Task 5
 pub(crate) fn start_update_events() -> Result<(), StoreKitError> {
     STARTED.call_once(|| unsafe { nsh_storekit_start_updates(on_event) });
     Ok(())
