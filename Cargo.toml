@@ -1,0 +1,36 @@
+[package]
+name = "nsh-storekit"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "StoreKit 2 for Native Shell apps: products, purchases, subscriptions, entitlements and transaction updates"
+keywords = ["nshm", "nsh", "storekit", "in-app-purchases"]
+include = [
+  "/Cargo.toml",
+  "/LICENSE",
+  "/README.md",
+  "/nsh.json",
+  "/build.rs",
+  "/src/**",
+  "/swift/**",
+  "/tsx/**",
+  "/tests/**",
+  "/examples/**",
+]
+
+[workspace]
+exclude = ["examples"]
+resolver = "3"
+
+[lib]
+name = "nsh_storekit"
+path = "src/lib.rs"
+
+[dependencies]
+nsh-core = "0.10"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", default-features = false, features = ["sync"] }
+
+[dev-dependencies]
+tokio = { version = "1", default-features = false, features = ["rt", "macros", "time", "test-util"] }

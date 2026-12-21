@@ -1,0 +1,5 @@
+/target
+/.nsh
+/examples/*/target
+/examples/*/.nsh
+/examples/*/nsh.lock
