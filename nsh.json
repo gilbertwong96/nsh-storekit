@@ -1,0 +1,7 @@
+{
+  "nsh": ">=0.10.0",
+  "exports": {
+    "nsh-storekit": "tsx/index.ts",
+    "nsh-storekit/memory": "tsx/memory.ts"
+  }
+}

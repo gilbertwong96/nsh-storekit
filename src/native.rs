@@ -51,24 +51,30 @@ pub struct NativeStoreKit;
 
 #[module]
 impl NativeStoreKit {
+    /// Whether StoreKit is available on this target.
     pub fn available() -> bool {
         store().available()
     }
 
+    /// Whether the device and account may make payments.
     pub fn can_make_payments() -> bool {
         store().can_make_payments()
     }
 
+    /// `AppStore.deviceVerificationID` as a UUID string, when the system gives one.
     pub fn device_verification_id() -> Option<String> {
         store().device_verification_id()
     }
 
+    /// Runs one StoreKit JSON RPC method and resolves with its JSON result.
     pub async fn call(method: String, payload_json: String) -> Result<String, JsError> {
         dispatch(store(), &method, &payload_json)
             .await
             .map_err(StoreKitError::into_js)
     }
 
+    /// Listens for `Transaction.updates`; the callback receives JSON of a `TransactionUpdate`.
+    /// Returns a function that stops listening.
     pub fn on_transaction_update(
         listener: Callback<String>,
         sys: System,
