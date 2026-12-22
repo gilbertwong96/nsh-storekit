@@ -194,7 +194,7 @@ cd examples/demo
 /Volumes/GILBERT/workspaces/rust/nsh/target/debug/nsh package --target macos
 ```
 
-Rust tests use `FakeBackend`; TSX tests and the demo use `memoryBackend`. No test contacts a real store account. On Apple hosts `build.rs` runs `swiftc` and links the static library, so compile/link errors surface there; the Swift bridge has no automated unit-test harness (its mapping helpers are compiled and linked, and real StoreKit behavior is verified in Sandbox/TestFlight with the checklist below).
+Rust tests use `FakeBackend`; TSX tests and the demo use `memoryBackend`. On macOS, `tests/swift_mapping.rs` compiles `swift/Models.swift` with a Swift harness and runs it, covering the Swift mapping helpers (offer/mode/reason/state mapping, error envelopes, verification errors). No test contacts a real store account. On Apple hosts `build.rs` runs `swiftc` and links the static library, so compile/link errors surface there; real StoreKit behavior is verified in Sandbox/TestFlight with the checklist below.
 
 ### Manual Sandbox / TestFlight checklist
 

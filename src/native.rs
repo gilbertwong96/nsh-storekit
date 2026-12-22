@@ -93,16 +93,8 @@ impl NativeStoreKit {
         }
         let weak = Rc::downgrade(&listeners);
         Ok(Stop::new(move || {
-            let Some(listeners) = weak.upgrade() else {
-                return;
-            };
-            let empty = {
-                let mut list = listeners.list.borrow_mut();
-                list.retain(|(listener_id, _)| *listener_id != id);
-                list.is_empty()
-            };
-            if empty {
-                stop_listening(&listeners);
+            if let Some(listeners) = weak.upgrade() {
+                remove_listener(&listeners, id);
             }
         }))
     }
@@ -327,6 +319,13 @@ impl UpdateHub {
     fn subscriber_count(&self) -> usize {
         self.lock().subscribers.len()
     }
+
+    #[cfg(test)]
+    fn reset(&self) {
+        let mut state = self.lock();
+        state.subscribers.clear();
+        state.pending.clear();
+    }
 }
 
 // --- per-VM listeners -------------------------------------------------------
@@ -364,6 +363,17 @@ impl Local for Listeners {
         if !updates.is_empty() {
             HUB.requeue(updates);
         }
+    }
+}
+
+fn remove_listener(listeners: &Rc<Listeners>, id: u32) {
+    let empty = {
+        let mut list = listeners.list.borrow_mut();
+        list.retain(|(listener_id, _)| *listener_id != id);
+        list.is_empty()
+    };
+    if empty {
+        stop_listening(listeners);
     }
 }
 
@@ -433,12 +443,22 @@ async fn deliver(listeners: Weak<Listeners>) {
 
 #[cfg(test)]
 mod tests {
-    use super::{HUB, Listeners, UpdateHub, dispatch};
+    use super::{HUB, Listeners, UpdateHub, deliver, dispatch, remove_listener, stop_listening};
     use crate::{
         FakeBackend, Product, ProductType, StoreKit, Transaction, TransactionUpdate, Verification,
     };
     use nsh_core::element::Local;
-    use std::sync::Arc;
+    use std::sync::{Arc, Mutex, MutexGuard};
+
+    static GLOBAL_HUB_TEST_LOCK: Mutex<()> = Mutex::new(());
+
+    fn lock_global_hub() -> MutexGuard<'static, ()> {
+        let guard = GLOBAL_HUB_TEST_LOCK
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        HUB.reset();
+        guard
+    }
 
     fn product(id: &str) -> Product {
         Product {
@@ -713,6 +733,7 @@ mod tests {
 
     #[test]
     fn listeners_stop_and_close_requeue_undelivered_to_hub() {
+        let _lock = lock_global_hub();
         let listeners = std::rc::Rc::new(Listeners::default());
         let (id, receiver) = HUB.subscribe();
         listeners.subscriber.set(Some(id));
@@ -723,6 +744,54 @@ mod tests {
         assert!(listeners.receiver.borrow().is_none());
         let (next_id, mut next) = HUB.subscribe();
         assert_eq!(receive_all(&mut next), vec!["7"]);
+        HUB.unsubscribe(next_id);
+    }
+
+    #[test]
+    fn stop_paths_requeue_undelivered_updates() {
+        let _lock = lock_global_hub();
+        let listeners = std::rc::Rc::new(Listeners::default());
+        let (id, receiver) = HUB.subscribe();
+        listeners.subscriber.set(Some(id));
+        *listeners.receiver.borrow_mut() = Some(receiver);
+        HUB.deliver(update("8"));
+        remove_listener(&listeners, 1);
+        assert!(listeners.subscriber.get().is_none());
+        assert!(listeners.receiver.borrow().is_none());
+        let (next_id, mut next) = HUB.subscribe();
+        assert_eq!(receive_all(&mut next), vec!["8"]);
+        HUB.unsubscribe(next_id);
+
+        HUB.reset();
+        let listeners = std::rc::Rc::new(Listeners::default());
+        let (id, receiver) = HUB.subscribe();
+        listeners.subscriber.set(Some(id));
+        *listeners.receiver.borrow_mut() = Some(receiver);
+        HUB.deliver(update("9"));
+        stop_listening(&listeners);
+        assert!(listeners.subscriber.get().is_none());
+        let (next_id, mut next) = HUB.subscribe();
+        assert_eq!(receive_all(&mut next), vec!["9"]);
+        HUB.unsubscribe(next_id);
+    }
+
+    #[tokio::test]
+    // The global hub's test lock is a std Mutex so synchronous tests can share
+    // it; this test holds it across the one short deliver await on purpose.
+    #[allow(clippy::await_holding_lock)]
+    async fn deliver_requeues_when_no_listeners_and_ends() {
+        let _lock = lock_global_hub();
+        let listeners = std::rc::Rc::new(Listeners::default());
+        let (sender, receiver) = tokio::sync::mpsc::unbounded_channel();
+        sender.send(update("10")).unwrap();
+        drop(sender);
+        *listeners.receiver.borrow_mut() = Some(receiver);
+        let weak = std::rc::Rc::downgrade(&listeners);
+        tokio::time::timeout(std::time::Duration::from_secs(1), deliver(weak))
+            .await
+            .expect("deliver ends when the receiver closes");
+        let (next_id, mut next) = HUB.subscribe();
+        assert_eq!(receive_all(&mut next), vec!["10"]);
         HUB.unsubscribe(next_id);
     }
 
