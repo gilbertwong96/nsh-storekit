@@ -220,6 +220,42 @@ cd examples/demo
 /Volumes/GILBERT/workspaces/rust/nsh/target/debug/nsh run
 ```
 
+## Sandbox smoke testing
+
+`examples/sandbox` is the native StoreKit 2 counterpart: it uses the default Apple backend with bundle id `dev.nsh.storekit.demo` and product ids `pro_unlock`, `coins_100`, `pro_monthly`, runs a read-only probe on launch, and has buttons for purchase, restore (`sync`), and `finish`.
+
+Prerequisites (manual, once):
+
+1. App Store Connect app `dev.nsh.storekit.demo` exists; the Paid Applications agreement is active; the products with the ids above have a price and localized name/description (Ready to Submit is enough; App Review approval is not needed for sandbox).
+2. Developer portal → Identifiers → `dev.nsh.storekit.demo` has **In-App Purchase** capability enabled.
+3. A Sandbox Apple Account exists (Users and Access → Sandbox → Testers) and is signed in on the simulator: Settings → Developer → Sandbox Apple Account (or App Store → Sandbox Account), after the first purchase attempt if the Developer entry is hidden.
+
+Run the probe (builds, installs, launches, and waits for the report):
+
+```sh
+# uses the local NSH 0.10 binary by default; override with NSH=... if needed
+./scripts/sandbox-smoke.sh
+# or pick a simulator / required products while setting things up:
+SIMULATOR="iPhone 16" EXPECTED_PRODUCTS="coins_100" ./scripts/sandbox-smoke.sh
+```
+
+The script uninstalls the previous copy, installs the packaged simulator app, launches it, reads `sandboxReport` from the app's NSH storage, prints the JSON, and fails if `available` is false, `storefrontError` is set, or expected products are missing. A report with an empty `products` array and `appTransactionError: "ERR_STOREKIT_BACKEND"` usually means the Sandbox account is not signed in yet; a `storefrontError: "ERR_STOREKIT_NOT_AVAILABLE"` early in launch usually clears on a second probe once StoreKit's daemon answers.
+
+Interactive flows (the system purchase sheet cannot be confirmed by this script):
+
+- Tap **Buy** for a product, confirm the sheet, and check the purchase row and the `Unfinished transactions` section.
+- Tap **Restore (sync)**, **Finish** on an unfinished transaction, and watch the `update` row for `Transaction.updates`.
+- The app records `sandboxReport`, `sandboxLastPurchase`, and `sandboxLastUpdate` in `<app data>/Library/Application Support/nsh/dev.nsh.storekit.demo/storage.log` (and `storage.json` after flush).
+
+For hot development instead of a packaged app:
+
+```sh
+cd examples/sandbox
+/Volumes/GILBERT/workspaces/rust/nsh/target/debug/nsh run --target ios
+```
+
+`nsh run --target ios` uses the app's id (`dev.nsh.storekit.demo`) for the development host, so StoreKit sees the right bundle id. Headless `nsh test` and `nsh test --target ios` still use the fake/memory backends or the NSH development host's own bundle id; they cannot replace this sandbox probe. Fully automating the system purchase sheet needs an XCUITest, Maestro, or Appium driver against the packaged app; the probe covers everything that does not require tapping a system dialog.
+
 ## License
 
 MIT — see [LICENSE](LICENSE).
