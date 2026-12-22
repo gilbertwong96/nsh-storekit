@@ -188,7 +188,15 @@ function Action(props: { testID: string; label: string; onPress: () => void }) {
 function App() {
   return (
     <Scroll class="flex-1">
-      <View class="gap-4 p-4">
+      <View
+        style={{
+          gap: 16,
+          paddingTop: "calc(env(safe-area-inset-top) + 16px)",
+          paddingRight: "calc(env(safe-area-inset-right) + 16px)",
+          paddingBottom: "calc(env(safe-area-inset-bottom) + 16px)",
+          paddingLeft: "calc(env(safe-area-inset-left) + 16px)",
+        }}
+      >
         <View class="gap-1">
           <Text testID="title" class="text-lg font-semibold text-foreground">
             nsh-storekit sandbox
