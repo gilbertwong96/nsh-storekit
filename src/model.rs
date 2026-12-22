@@ -250,6 +250,8 @@ pub struct TransactionUpdate {
     pub transaction: Verification<Transaction>,
 }
 
+// The purchased variant carries the full public transaction JSON shape.
+#[allow(clippy::large_enum_variant)]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "state", content = "transaction", rename_all = "camelCase")]
 pub enum PurchaseResult {

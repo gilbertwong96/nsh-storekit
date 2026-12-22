@@ -79,7 +79,10 @@ impl Backend for UnsupportedBackend {
         unavailable()
     }
 
-    fn app_transaction<'a>(&'a self, _refresh: bool) -> BackendFuture<'a, Verification<AppTransaction>> {
+    fn app_transaction<'a>(
+        &'a self,
+        _refresh: bool,
+    ) -> BackendFuture<'a, Verification<AppTransaction>> {
         unavailable()
     }
 

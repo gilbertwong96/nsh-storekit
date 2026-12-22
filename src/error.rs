@@ -172,7 +172,9 @@ pub fn from_swift_error_envelope(json: &str) -> StoreKitError {
             "productUnavailable" => ErrorKind::ProductUnavailable,
             "purchaseNotAllowed" => ErrorKind::NotAllowed,
             "ineligibleForOffer" => ErrorKind::IneligibleForOffer,
-            "invalidOfferIdentifier" | "invalidOfferPrice" | "invalidOfferSignature"
+            "invalidOfferIdentifier"
+            | "invalidOfferPrice"
+            | "invalidOfferSignature"
             | "missingOfferParameters" => ErrorKind::InvalidOffer,
             _ => ErrorKind::Backend,
         },

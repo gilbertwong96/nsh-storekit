@@ -7,9 +7,10 @@ use std::{
 };
 
 use nsh_storekit::{
-    AppTransaction, ErrorKind, FakeBackend, Product, ProductType, PurchaseOptions, PurchaseResult,
-    PromotionalOffer, Storefront, StoreKit, StoreKitError, SubscriptionInfo, SubscriptionPeriod,
-    Transaction, TransactionUpdate, UnsupportedBackend, Verification, VerificationError,
+    AppTransaction, ErrorKind, FakeBackend, Product, ProductType, PromotionalOffer,
+    PurchaseOptions, PurchaseResult, StoreKit, StoreKitError, Storefront, SubscriptionInfo,
+    SubscriptionPeriod, Transaction, TransactionUpdate, UnsupportedBackend, Verification,
+    VerificationError,
 };
 
 fn product(id: &str, kind: ProductType) -> Product {
@@ -108,7 +109,13 @@ async fn purchase_validates_inputs_before_store() {
 
     let invalid_cases = [
         ("", default_options()),
-        ("pro_unlock", PurchaseOptions { quantity: Some(0), ..PurchaseOptions::default() }),
+        (
+            "pro_unlock",
+            PurchaseOptions {
+                quantity: Some(0),
+                ..PurchaseOptions::default()
+            },
+        ),
         (
             "pro_unlock",
             PurchaseOptions {
@@ -371,12 +378,18 @@ async fn entitlements_lists_latest_subscription_sync_storefront_app_transaction_
     fake.set_app_transaction(app_transaction.clone());
     let store = StoreKit::with_backend(Arc::new(fake));
 
-    assert_eq!(store.current_entitlements().await.unwrap(), vec![entitlement.clone()]);
+    assert_eq!(
+        store.current_entitlements().await.unwrap(),
+        vec![entitlement.clone()]
+    );
     assert_eq!(store.all().await.unwrap(), vec![all_transaction]);
     assert_eq!(store.unfinished().await.unwrap(), vec![unfinished]);
     assert_eq!(store.latest("pro_unlock").await.unwrap(), Some(entitlement));
     assert_eq!(store.latest("missing").await.unwrap(), None);
-    assert_eq!(store.subscription_status("pro").await.unwrap(), vec![status]);
+    assert_eq!(
+        store.subscription_status("pro").await.unwrap(),
+        vec![status]
+    );
     store.sync().await.unwrap();
     assert_eq!(store.storefront().await.unwrap(), storefront);
     assert_eq!(store.app_transaction(false).await.unwrap(), app_transaction);
@@ -440,7 +453,12 @@ async fn unsupported_backend_answers_not_available() {
 
     let check = |error: StoreKitError| assert_eq!(error.kind(), ErrorKind::NotAvailable);
     check(store.products(&["a".into()]).await.unwrap_err());
-    check(store.purchase("a", PurchaseOptions::default()).await.unwrap_err());
+    check(
+        store
+            .purchase("a", PurchaseOptions::default())
+            .await
+            .unwrap_err(),
+    );
     check(store.finish("1").await.unwrap_err());
     check(store.current_entitlements().await.unwrap_err());
     check(store.all().await.unwrap_err());

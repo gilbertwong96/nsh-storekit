@@ -1,7 +1,7 @@
 use std::time::Instant;
 
 use nsh_storekit::{
-    Product, ProductType, PurchaseOptions, PurchaseResult, PromotionalOffer, SubscriptionInfo,
+    Product, ProductType, PromotionalOffer, PurchaseOptions, PurchaseResult, SubscriptionInfo,
     SubscriptionOffer, SubscriptionPeriod, Transaction, TransactionOffer, Verification,
     VerificationError,
 };
@@ -98,15 +98,15 @@ fn subscription_offer_and_period_json() {
     };
 
     let value = serde_json::to_value(&product).unwrap();
-    assert_eq!(
-        value["subscription"]["subscriptionGroupId"],
-        json!("pro")
-    );
+    assert_eq!(value["subscription"]["subscriptionGroupId"], json!("pro"));
     assert_eq!(
         value["subscription"]["subscriptionPeriod"],
         json!({"unit": "month", "value": 1})
     );
-    assert_eq!(value["subscription"]["isEligibleForIntroOffer"], json!(true));
+    assert_eq!(
+        value["subscription"]["isEligibleForIntroOffer"],
+        json!(true)
+    );
     assert_eq!(
         value["subscription"]["introductoryOffer"]["id"],
         json!("intro")
@@ -246,6 +246,9 @@ fn hundred_transactions_round_trip() {
     let elapsed = start.elapsed();
 
     assert_eq!(decoded, transactions);
-    eprintln!("100 transactions round-trip: {elapsed:?}, {} bytes", json.len());
+    eprintln!(
+        "100 transactions round-trip: {elapsed:?}, {} bytes",
+        json.len()
+    );
     assert!(elapsed.as_secs_f64() < 1.0, "round-trip took {elapsed:?}");
 }

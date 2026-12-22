@@ -13,8 +13,15 @@ fn crate_dir() -> PathBuf {
 
 fn main() {
     let source = crate_dir();
-    println!("cargo:rerun-if-changed={}", source.join("build.rs").display());
-    for file in ["swift/Bridge.swift", "swift/Models.swift", "swift/StoreKit.swift"] {
+    println!(
+        "cargo:rerun-if-changed={}",
+        source.join("build.rs").display()
+    );
+    for file in [
+        "swift/Bridge.swift",
+        "swift/Models.swift",
+        "swift/StoreKit.swift",
+    ] {
         println!("cargo:rerun-if-changed={}", source.join(file).display());
     }
     println!("cargo:rerun-if-env-changed=IPHONEOS_DEPLOYMENT_TARGET");

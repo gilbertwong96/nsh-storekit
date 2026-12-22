@@ -1,9 +1,7 @@
 use nsh_storekit::{ErrorKind, StoreKitError};
 
 fn envelope(domain: &str, name: &str, message: &str) -> String {
-    format!(
-        r#"{{"error":{{"domain":"{domain}","name":"{name}","message":"{message}"}}}}"#
-    )
+    format!(r#"{{"error":{{"domain":"{domain}","name":"{name}","message":"{message}"}}}}"#)
 }
 
 fn mapped(json: String) -> StoreKitError {
@@ -16,14 +14,26 @@ fn every_kind_has_the_documented_code() {
         (ErrorKind::NotAvailable, "ERR_STOREKIT_NOT_AVAILABLE"),
         (ErrorKind::Unsupported, "ERR_STOREKIT_UNSUPPORTED"),
         (ErrorKind::InvalidArgument, "ERR_STOREKIT_INVALID_ARGUMENT"),
-        (ErrorKind::PurchaseInProgress, "ERR_STOREKIT_PURCHASE_IN_PROGRESS"),
+        (
+            ErrorKind::PurchaseInProgress,
+            "ERR_STOREKIT_PURCHASE_IN_PROGRESS",
+        ),
         (ErrorKind::ProductNotFound, "ERR_STOREKIT_PRODUCT_NOT_FOUND"),
-        (ErrorKind::TransactionNotFound, "ERR_STOREKIT_TRANSACTION_NOT_FOUND"),
+        (
+            ErrorKind::TransactionNotFound,
+            "ERR_STOREKIT_TRANSACTION_NOT_FOUND",
+        ),
         (ErrorKind::Cancelled, "ERR_STOREKIT_CANCELLED"),
         (ErrorKind::NotAllowed, "ERR_STOREKIT_NOT_ALLOWED"),
         (ErrorKind::Network, "ERR_STOREKIT_NETWORK"),
-        (ErrorKind::ProductUnavailable, "ERR_STOREKIT_PRODUCT_UNAVAILABLE"),
-        (ErrorKind::IneligibleForOffer, "ERR_STOREKIT_INELIGIBLE_FOR_OFFER"),
+        (
+            ErrorKind::ProductUnavailable,
+            "ERR_STOREKIT_PRODUCT_UNAVAILABLE",
+        ),
+        (
+            ErrorKind::IneligibleForOffer,
+            "ERR_STOREKIT_INELIGIBLE_FOR_OFFER",
+        ),
         (ErrorKind::InvalidOffer, "ERR_STOREKIT_INVALID_OFFER"),
         (ErrorKind::Backend, "ERR_STOREKIT_BACKEND"),
     ];
@@ -31,7 +41,10 @@ fn every_kind_has_the_documented_code() {
         let error = StoreKitError::new(kind);
         assert_eq!(error.code(), code);
         assert_eq!(error.kind(), kind);
-        assert!(!error.message().is_empty(), "{kind:?} has no default message");
+        assert!(
+            !error.message().is_empty(),
+            "{kind:?} has no default message"
+        );
         assert_eq!(StoreKitError::from(kind).code(), code);
     }
 }
@@ -67,7 +80,10 @@ fn purchase_error_domain_maps_documented_cases() {
         ("invalidOfferPrice", ErrorKind::InvalidOffer),
         ("invalidOfferSignature", ErrorKind::InvalidOffer),
         ("missingOfferParameters", ErrorKind::InvalidOffer),
-        ("paymentMethodBindingConfigurationRequired", ErrorKind::Backend),
+        (
+            "paymentMethodBindingConfigurationRequired",
+            ErrorKind::Backend,
+        ),
     ];
     for (name, kind) in cases {
         let error = mapped(envelope("PurchaseError", name, "purchase failed"));

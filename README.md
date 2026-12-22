@@ -1,0 +1,224 @@
+# nsh-storekit
+
+StoreKit 2 for [Native Shell](https://nsh.dev) (NSH) apps, in Rust and TSX: products, purchases, restores, entitlements, subscription status, renewal info, and `Transaction.updates`.
+
+The crate is an nshm (`nsh add nsh-storekit`) with:
+
+- a Swift static library compiled by `build.rs` that calls StoreKit 2 on iOS 15+ and macOS 14+;
+- a typed Rust facade (`StoreKit`) with a `Backend` trait and `FakeBackend` for tests;
+- a JSON RPC native module (`nsh-storekit/native`) and a typed TSX wrapper (`nsh-storekit`);
+- a pure TypeScript `memoryBackend` (`nsh-storekit/memory`) for headless tests and demos;
+- an on-by-default unsupported backend on non-Apple targets (`available() == false`, calls reject `ERR_STOREKIT_NOT_AVAILABLE`).
+
+It is StoreKit 2 only. StoreKit 1, receipt validation servers, StoreKit UI helper sheets and an entitlement policy are out of scope.
+
+## Requirements
+
+- NSH 0.10 or later.
+- iOS 15+ or macOS 14+ for real purchases; building for an Apple target needs Xcode (or Apple Command Line Tools for macOS builds) with `swiftc`.
+- Products and the Paid Applications agreement configured in App Store Connect. The crate needs no Info.plist keys or entitlements; it adds `-Wl,-rpath,/usr/lib/swift` for the Swift runtime on iOS.
+
+## Install
+
+Once published:
+
+```sh
+nsh add nsh-storekit
+```
+
+During development, point the app at this directory:
+
+```json
+{
+  "dependencies": {
+    "nsh-storekit": { "path": "../nsh-storekit" }
+  }
+}
+```
+
+## TSX quick start
+
+```tsx
+import { StoreKit } from "nsh-storekit";
+
+const products = await StoreKit.products(["my.pro.unlock"]);
+
+const result = await StoreKit.purchase("my.pro.unlock");
+if (result.state === "purchased") {
+  const transaction = result.transaction;
+  // Grant only verified transactions.
+  if (transaction.verified) {
+    await deliver(transaction.payload.productId);
+    await StoreKit.finish(transaction.payload.id);
+  }
+}
+
+const owned = await StoreKit.currentEntitlements();
+const visible = owned.filter((item) => item.verified);
+
+const stop = StoreKit.onTransactionUpdate(({ transaction }) => {
+  if (transaction.verified) {
+    // Renewals, Ask to Buy approvals, Family Sharing and other devices
+    // arrive here; finish after delivering.
+    void handle(transaction);
+  }
+});
+```
+
+`purchase()` resolves with one of:
+
+```ts
+type PurchaseResult =
+  | { state: "purchased"; transaction: Verification<Transaction> }
+  | { state: "pending" }
+  | { state: "cancelled" };
+```
+
+Cancellation is a result, not an error. Pending is Ask to Buy, SCA or another approval that arrives later through `onTransactionUpdate`.
+
+### Restore, subscriptions and storefront
+
+```ts
+await StoreKit.sync(); // AppStore.sync(); re-read currentEntitlements afterwards
+const entitlements = await StoreKit.currentEntitlements();
+
+const statuses = await StoreKit.subscriptionStatus("my.pro.group");
+const latest = await StoreKit.latest("my.pro.monthly");
+const storefront = await StoreKit.storefront();
+const app = await StoreKit.appTransaction({ refresh: false });
+```
+
+`StoreKit.available()`, `StoreKit.canMakePayments()` and `StoreKit.deviceVerificationId()` are synchronous.
+
+## Rust quick start
+
+```rust
+use nsh_storekit::{PurchaseOptions, PurchaseResult, StoreKit};
+
+let store = StoreKit::new();
+
+let products = store.products(&["my.pro.unlock".to_owned()]).await?;
+let result = store.purchase("my.pro.unlock", PurchaseOptions::default()).await?;
+match result {
+    PurchaseResult::Purchased(transaction) if transaction.verified => {
+        deliver(&transaction.payload.product_id).await?;
+        store.finish(&transaction.payload.id).await?;
+    }
+    PurchaseResult::Purchased(_) => { /* unverified: do not grant or finish */ }
+    PurchaseResult::Pending => {}
+    PurchaseResult::Cancelled => {}
+}
+
+let _subscription = store.on_transaction_update(|update| {
+    let _ = &update.transaction;
+});
+
+// Tests and embedding:
+// let store = StoreKit::with_backend(Arc::new(nsh_storekit::FakeBackend::new()));
+```
+
+## API summary
+
+The TSX `StoreKit` singleton and `createStoreKit({ backend })` expose the same methods as the Rust `StoreKit` facade:
+
+| Method | Notes |
+|---|---|
+| `available()`, `canMakePayments()`, `deviceVerificationId()` | Sync getters |
+| `products(ids)` | JSON payload `{ ids }`; non-empty ids; returns found products in requested order, unknown ids dropped |
+| `purchase(productId, options?)` | Options: `quantity`, `appAccountToken`, `promotionalOffer: { offerId, compactJws }`, `winBackOfferId` (iOS 18+/macOS 15+), `simulateAskToBuy`. One purchase at a time: a concurrent call rejects `ERR_STOREKIT_PURCHASE_IN_PROGRESS` |
+| `finish(transactionId)` | Decimal string id; resolves cached/unfinished transaction, or an already-finished known id; unknown id rejects `ERR_STOREKIT_TRANSACTION_NOT_FOUND` |
+| `currentEntitlements()`, `all()`, `unfinished()` | Lists of `Verification<Transaction>` |
+| `latest(productId)` | Latest transaction for a product or null |
+| `subscriptionStatus(groupId)` | Subscription statuses with renewal info |
+| `sync()` | `AppStore.sync()` restore |
+| `storefront()` | Current storefront (country code, id, optional currency) |
+| `appTransaction({ refresh? })` | App transaction (iOS 16+/macOS 13+; below returns `ERR_STOREKIT_UNSUPPORTED`) |
+| `onTransactionUpdate(listener)` | Returns an unsubscribe function; `Transaction.updates` |
+
+Every successful store result carries `Verification<T>`:
+
+```ts
+interface Verification<T> {
+  payload: T;
+  verified: boolean;
+  jws: string;
+  signedDateMs?: number;
+  error?: { code: string; message: string };
+}
+```
+
+IDs and prices are strings (64-bit transaction ids stay exact); times are integer milliseconds. Optional fields are omitted in JSON.
+
+## Error codes
+
+Errors are `StoreKitError` in TSX (`code`, optional `domain` and `rawCode`) and `StoreKitError` in Rust (`kind()`, `code()`, `message()`, `domain()`, `raw_code()`).
+
+| Code | When |
+|---|---|
+| `ERR_STOREKIT_NOT_AVAILABLE` | Non-Apple target, storefront unavailable, or no host store |
+| `ERR_STOREKIT_UNSUPPORTED` | API unavailable on this OS version (e.g. AppTransaction on iOS 15, win-back offers below iOS 18) |
+| `ERR_STOREKIT_INVALID_ARGUMENT` | Empty/unknown ids, invalid quantity, UUID or offer fields, malformed RPC payload |
+| `ERR_STOREKIT_PURCHASE_IN_PROGRESS` | A purchase is already running |
+| `ERR_STOREKIT_PRODUCT_NOT_FOUND` | Purchase for an id the store does not know |
+| `ERR_STOREKIT_TRANSACTION_NOT_FOUND` | Finish for an id the store/history does not know |
+| `ERR_STOREKIT_CANCELLED` | A non-purchase StoreKit call was cancelled |
+| `ERR_STOREKIT_NOT_ALLOWED` | Payments restricted or not entitled |
+| `ERR_STOREKIT_NETWORK` | Network/StoreKit network error |
+| `ERR_STOREKIT_PRODUCT_UNAVAILABLE` | Product unavailable |
+| `ERR_STOREKIT_INELIGIBLE_FOR_OFFER` | Account not eligible for an offer |
+| `ERR_STOREKIT_INVALID_OFFER` | Invalid/missing promotional or win-back offer |
+| `ERR_STOREKIT_BACKEND` | Unknown/system/NSError failures; carries `domain`/`rawCode` when available |
+
+## Behavior rules and caveats
+
+- **`purchase()` does not emit an update event.** It returns its own transaction result; `onTransactionUpdate` reports out-of-band transactions (renewals, Ask to Buy approvals, Family Sharing, other devices) exactly as StoreKit 2 does. Reconcile on launch with `currentEntitlements()` and `unfinished()`: `Transaction.updates` is not durable storage, and the native JS hub buffers at most 64 updates arrived before a listener.
+- **Grant only verified transactions; finish only after delivering.** Unverified transactions are returned with `verified: false`, their payload, JWS and `error`; the library never turns them into success or drops them.
+- **Trials.** StoreKit has no trial for non-consumables: an app-side trial is the app's own logic. Subscription introductory offers are exposed in `Product.subscription` (`introductoryOffer`, `isEligibleForIntroOffer`), and promotional offers are passed to `purchase` as a server-signed compact JWS.
+- **Quantity.** StoreKit 2 `Transaction` has no purchased-quantity field, so quantity > 1 consumables cannot be reconciled from the transaction alone.
+- **Offer period availability.** `TransactionOffer.period` is present only on iOS 18.4+/macOS 15.4+; full `RenewalInfo.offer` requires iOS 18+/macOS 15+. Below those versions the bridge fills `id`, `type` and `paymentMode` from back-deployed StoreKit properties and leaves `period` nil. The raw `jws` always contains the complete offer details.
+- **No StoreKit 1, UI helper sheets or server validation in v1.** No manage-subscriptions, offer-code redemption or refund sheets; no App Store Server API. Forward `jws` to your own server if you need server-side validation.
+- **Targets.** The default nshm entry compiles on every target with an unavailable stub, so static imports work everywhere. If an app lists the nshm with `"targets": ["ios", "macos"]`, TSX must not statically import `nsh-storekit/native` on other targets; use a dynamic `import()` behind `platform.os` or a `"resolve"` alias for a stand-in, as described in NSH's nshm docs.
+- **Swift runtime.** `build.rs` emits `-Wl,-rpath,/usr/lib/swift` and `Cargo.toml` declares it under `[package.metadata.nsh.ios.linkerArgs]`. Keep it if you repackage the Swift sources.
+
+## Testing
+
+```sh
+cargo fmt --all -- --check
+cargo clippy --all-targets -- -D warnings
+cargo test
+cd examples/demo
+/Volumes/GILBERT/workspaces/rust/nsh/target/debug/nsh check
+/Volumes/GILBERT/workspaces/rust/nsh/target/debug/nsh test
+/Volumes/GILBERT/workspaces/rust/nsh/target/debug/nsh package --target ios-simulator
+/Volumes/GILBERT/workspaces/rust/nsh/target/debug/nsh package --target macos
+```
+
+Rust tests use `FakeBackend`; TSX tests and the demo use `memoryBackend`. No test contacts a real store account. On Apple hosts `build.rs` runs `swiftc` and links the static library, so compile/link errors surface there; real StoreKit behavior is verified in Sandbox/TestFlight.
+
+### Manual Sandbox / TestFlight checklist
+
+1. Add real product ids (consumable, non-consumable, auto-renewable subscription) in App Store Connect, accept the Paid Applications agreement, and use a Sandbox Apple Account on device or TestFlight.
+2. `products(ids)` returns localized `displayPrice`, `currencyCode`, subscription period and offers; `isEligibleForIntroOffer` matches the Sandbox account.
+3. Purchase a non-consumable: the app receives `state: "purchased"` with `verified: true`, the JWS verifies, and `finish(transaction.id)` succeeds.
+4. Purchase a consumable: finish after granting currency; buying again produces a new transaction id.
+5. Cancel the system sheet: the result is `state: "cancelled"` (not an error). Decline/disable payments: the error maps to a documented `ERR_STOREKIT_*` code.
+6. Enable Ask to Buy (or `simulateAskToBuy`) and confirm the result is `state: "pending"`; approve later and confirm `onTransactionUpdate` receives the transaction.
+7. Buy on a second device or via Family Sharing and confirm `onTransactionUpdate` fires and `currentEntitlements()` reflects it.
+8. Refund/revoke a purchase in Sandbox and confirm `currentEntitlements()` no longer treats it as active and `onTransactionUpdate` reports the revocation.
+9. `sync()` (restore) plus re-reading `currentEntitlements()` restores a purchase after reinstalling.
+10. For a subscription, check `subscriptionStatus(groupId)` (subscribed/expired/grace/retry states) and renewal info; confirm renewals arrive through `onTransactionUpdate`.
+11. Confirm `finish()` on a transaction already finished before an app restart resolves success, and that `finish` for an unknown id rejects `ERR_STOREKIT_TRANSACTION_NOT_FOUND` — this verifies the assumption that `Transaction.all` contains finished transactions.
+12. Build with `nsh package --target macos` and `nsh package --target ios-simulator`; launch the packages to confirm the Swift runtime links and StoreKit calls respond (`available()` is true; StoreKit errors surface instead of a crash).
+
+## Demo
+
+`examples/demo` is a small TSX app on `memoryBackend` that lists products, buys, answers the fake store, shows entitlements and transaction updates.
+
+```sh
+cd examples/demo
+/Volumes/GILBERT/workspaces/rust/nsh/target/debug/nsh run
+```
+
+## License
+
+MIT — see [LICENSE](LICENSE).

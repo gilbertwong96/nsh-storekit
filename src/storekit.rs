@@ -47,7 +47,9 @@ impl StoreKit {
 
     pub async fn products(&self, ids: &[String]) -> Result<Vec<Product>, StoreKitError> {
         if ids.is_empty() || ids.iter().any(|id| id.trim().is_empty()) {
-            return Err(invalid("products: ids must be a non-empty list of non-empty ids"));
+            return Err(invalid(
+                "products: ids must be a non-empty list of non-empty ids",
+            ));
         }
         let found = self.backend.products(ids).await?;
         Ok(normalize_products(ids, found))
@@ -74,7 +76,9 @@ impl StoreKit {
         self.backend.finish(transaction_id).await
     }
 
-    pub async fn current_entitlements(&self) -> Result<Vec<Verification<Transaction>>, StoreKitError> {
+    pub async fn current_entitlements(
+        &self,
+    ) -> Result<Vec<Verification<Transaction>>, StoreKitError> {
         self.backend.current_entitlements().await
     }
 
@@ -114,7 +118,10 @@ impl StoreKit {
         self.backend.storefront().await
     }
 
-    pub async fn app_transaction(&self, refresh: bool) -> Result<Verification<AppTransaction>, StoreKitError> {
+    pub async fn app_transaction(
+        &self,
+        refresh: bool,
+    ) -> Result<Verification<AppTransaction>, StoreKitError> {
         self.backend.app_transaction(refresh).await
     }
 
@@ -140,12 +147,12 @@ fn validate_options(options: &PurchaseOptions) -> Result<(), StoreKitError> {
     {
         return Err(invalid("purchase: appAccountToken must be a UUID"));
     }
-    if let Some(offer) = &options.promotional_offer {
-        if offer.offer_id.trim().is_empty() || offer.compact_jws.trim().is_empty() {
-            return Err(invalid(
-                "purchase: promotionalOffer needs a non-empty offerId and compactJws",
-            ));
-        }
+    if let Some(offer) = &options.promotional_offer
+        && (offer.offer_id.trim().is_empty() || offer.compact_jws.trim().is_empty())
+    {
+        return Err(invalid(
+            "purchase: promotionalOffer needs a non-empty offerId and compactJws",
+        ));
     }
     if let Some(offer_id) = &options.win_back_offer_id
         && offer_id.trim().is_empty()

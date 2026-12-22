@@ -15,8 +15,8 @@ use crate::{
     error::{ErrorKind, StoreKitError},
     events::UpdateSinks,
     model::{
-        AppTransaction, Product, PurchaseResult, Storefront, SubscriptionStatus,
-        Transaction, TransactionUpdate, Verification,
+        AppTransaction, Product, PurchaseResult, Storefront, SubscriptionStatus, Transaction,
+        TransactionUpdate, Verification,
     },
     options::PurchaseOptions,
 };
@@ -71,15 +71,27 @@ impl FakeBackend {
     }
 
     pub fn set_device_verification_id(&self, value: Option<String>) {
-        *self.state.device_verification_id.lock().unwrap_or_else(|e| e.into_inner()) = value;
+        *self
+            .state
+            .device_verification_id
+            .lock()
+            .unwrap_or_else(|e| e.into_inner()) = value;
     }
 
     pub fn set_products(&self, products: Vec<Product>) {
-        *self.state.products.write().unwrap_or_else(|e| e.into_inner()) = products;
+        *self
+            .state
+            .products
+            .write()
+            .unwrap_or_else(|e| e.into_inner()) = products;
     }
 
     pub fn set_entitlements(&self, items: Vec<Verification<Transaction>>) {
-        *self.state.entitlements.write().unwrap_or_else(|e| e.into_inner()) = items;
+        *self
+            .state
+            .entitlements
+            .write()
+            .unwrap_or_else(|e| e.into_inner()) = items;
     }
 
     pub fn set_all(&self, items: Vec<Verification<Transaction>>) {
@@ -87,7 +99,11 @@ impl FakeBackend {
     }
 
     pub fn set_unfinished(&self, items: Vec<Verification<Transaction>>) {
-        *self.state.unfinished.write().unwrap_or_else(|e| e.into_inner()) = items;
+        *self
+            .state
+            .unfinished
+            .write()
+            .unwrap_or_else(|e| e.into_inner()) = items;
     }
 
     pub fn set_latest(&self, product_id: &str, item: Option<Verification<Transaction>>) {
@@ -107,15 +123,27 @@ impl FakeBackend {
     }
 
     pub fn set_storefront(&self, storefront: Storefront) {
-        *self.state.storefront.write().unwrap_or_else(|e| e.into_inner()) = storefront;
+        *self
+            .state
+            .storefront
+            .write()
+            .unwrap_or_else(|e| e.into_inner()) = storefront;
     }
 
     pub fn set_app_transaction(&self, value: Verification<AppTransaction>) {
-        *self.state.app_transaction.write().unwrap_or_else(|e| e.into_inner()) = Some(value);
+        *self
+            .state
+            .app_transaction
+            .write()
+            .unwrap_or_else(|e| e.into_inner()) = Some(value);
     }
 
     pub fn set_next_purchase(&self, result: Result<PurchaseResult, StoreKitError>) {
-        *self.state.next_purchase.lock().unwrap_or_else(|e| e.into_inner()) = Some(result);
+        *self
+            .state
+            .next_purchase
+            .lock()
+            .unwrap_or_else(|e| e.into_inner()) = Some(result);
     }
 
     pub fn hold_next_purchase(&self) -> HeldPurchase {
@@ -246,7 +274,11 @@ impl Backend for FakeBackend {
         Box::pin(async move {
             check_available(&self.state)?;
             self.state.products_calls.fetch_add(1, Ordering::SeqCst);
-            let products = self.state.products.read().unwrap_or_else(|e| e.into_inner());
+            let products = self
+                .state
+                .products
+                .read()
+                .unwrap_or_else(|e| e.into_inner());
             Ok(products
                 .iter()
                 .filter(|product| ids.iter().any(|id| id == &product.id))
@@ -347,7 +379,11 @@ impl Backend for FakeBackend {
             {
                 return Ok(());
             }
-            let mut unfinished = self.state.unfinished.write().unwrap_or_else(|e| e.into_inner());
+            let mut unfinished = self
+                .state
+                .unfinished
+                .write()
+                .unwrap_or_else(|e| e.into_inner());
             if let Some(index) = unfinished
                 .iter()
                 .position(|item| item.payload.id == transaction_id)
@@ -404,7 +440,12 @@ impl Backend for FakeBackend {
     fn all(&self) -> BackendFuture<'_, Vec<Verification<Transaction>>> {
         Box::pin(async move {
             check_available(&self.state)?;
-            Ok(self.state.all.read().unwrap_or_else(|e| e.into_inner()).clone())
+            Ok(self
+                .state
+                .all
+                .read()
+                .unwrap_or_else(|e| e.into_inner())
+                .clone())
         })
     }
 
@@ -470,7 +511,10 @@ impl Backend for FakeBackend {
         })
     }
 
-    fn app_transaction<'a>(&'a self, _refresh: bool) -> BackendFuture<'a, Verification<AppTransaction>> {
+    fn app_transaction<'a>(
+        &'a self,
+        _refresh: bool,
+    ) -> BackendFuture<'a, Verification<AppTransaction>> {
         Box::pin(async move {
             check_available(&self.state)?;
             self.state
@@ -479,7 +523,8 @@ impl Backend for FakeBackend {
                 .unwrap_or_else(|e| e.into_inner())
                 .clone()
                 .ok_or_else(|| {
-                    StoreKitError::new(ErrorKind::Backend).with_message("no app transaction configured")
+                    StoreKitError::new(ErrorKind::Backend)
+                        .with_message("no app transaction configured")
                 })
         })
     }

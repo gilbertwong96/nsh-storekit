@@ -171,7 +171,10 @@ impl Backend for AppleBackend {
         })
     }
 
-    fn app_transaction<'a>(&'a self, refresh: bool) -> BackendFuture<'a, Verification<AppTransaction>> {
+    fn app_transaction<'a>(
+        &'a self,
+        refresh: bool,
+    ) -> BackendFuture<'a, Verification<AppTransaction>> {
         Box::pin(async move {
             let request = json(&serde_json::json!({ "refresh": refresh }))?;
             let json = rpc("appTransaction", request, false).await?;
@@ -222,7 +225,8 @@ struct SubscriptionStatusResponse {
 
 fn json<T: serde::Serialize>(value: &T) -> Result<String, StoreKitError> {
     serde_json::to_string(value).map_err(|error| {
-        StoreKitError::new(ErrorKind::Backend).with_message(format!("request encoding failed: {error}"))
+        StoreKitError::new(ErrorKind::Backend)
+            .with_message(format!("request encoding failed: {error}"))
     })
 }
 

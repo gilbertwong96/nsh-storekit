@@ -40,7 +40,10 @@ pub(crate) fn start() {
             .lock()
             .unwrap_or_else(|error| error.into_inner()) = Some(subscription);
         if let Err(error) = crate::platform::start_update_events() {
-            log::warn!("nsh-storekit: could not start transaction updates: {}", error.message());
+            log::warn!(
+                "nsh-storekit: could not start transaction updates: {}",
+                error.message()
+            );
         }
     });
 }
@@ -153,8 +156,7 @@ fn parse_payload<T: serde::de::DeserializeOwned>(
 ) -> Result<T, StoreKitError> {
     let trimmed = payload_json.trim();
     let body = if trimmed.is_empty() { "{}" } else { trimmed };
-    serde_json::from_str(body)
-        .map_err(|error| invalid(method, format!("invalid payload: {error}")))
+    serde_json::from_str(body).map_err(|error| invalid(method, format!("invalid payload: {error}")))
 }
 
 fn encode<T: serde::Serialize>(method: &str, value: &T) -> Result<String, StoreKitError> {
@@ -219,7 +221,9 @@ pub(crate) async fn dispatch(
         }
         "appTransaction" => {
             let request: AppTransactionRequest = parse_payload(method, payload_json)?;
-            let value = store.app_transaction(request.refresh.unwrap_or(false)).await?;
+            let value = store
+                .app_transaction(request.refresh.unwrap_or(false))
+                .await?;
             encode(method, &value)
         }
         other => Err(invalid(other, "unknown method")),
@@ -260,7 +264,9 @@ impl UpdateHub {
 
     fn deliver(&self, update: TransactionUpdate) {
         let mut state = self.lock();
-        state.subscribers.retain(|subscriber| !subscriber.sender.is_closed());
+        state
+            .subscribers
+            .retain(|subscriber| !subscriber.sender.is_closed());
         if state.subscribers.is_empty() {
             if state.pending.len() >= MAX_PENDING {
                 state.pending.pop_front();
@@ -290,7 +296,9 @@ impl UpdateHub {
     }
 
     fn unsubscribe(&self, id: u64) {
-        self.lock().subscribers.retain(|subscriber| subscriber.id != id);
+        self.lock()
+            .subscribers
+            .retain(|subscriber| subscriber.id != id);
     }
 
     fn requeue(&self, updates: impl IntoIterator<Item = TransactionUpdate>) {
@@ -592,7 +600,11 @@ mod tests {
             ("purchase", "{}"),
         ] {
             let error = dispatch(&store, method, payload).await.unwrap_err();
-            assert_eq!(error.kind(), crate::ErrorKind::InvalidArgument, "{method} {payload}");
+            assert_eq!(
+                error.kind(),
+                crate::ErrorKind::InvalidArgument,
+                "{method} {payload}"
+            );
         }
     }
 
@@ -643,7 +655,11 @@ mod tests {
         drop(dead);
         hub.deliver(update("1"));
         assert_eq!(receive_all(&mut alive), vec!["1"]);
-        assert_eq!(hub.subscriber_count(), 1, "dead subscriber removed on deliver");
+        assert_eq!(
+            hub.subscriber_count(),
+            1,
+            "dead subscriber removed on deliver"
+        );
 
         hub.unsubscribe(alive_id);
         assert_eq!(hub.subscriber_count(), 0);

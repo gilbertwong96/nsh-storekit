@@ -42,6 +42,9 @@ pub trait Backend: Send + Sync {
     ) -> BackendFuture<'a, Vec<SubscriptionStatus>>;
     fn sync(&self) -> BackendFuture<'_, ()>;
     fn storefront(&self) -> BackendFuture<'_, Storefront>;
-    fn app_transaction<'a>(&'a self, refresh: bool) -> BackendFuture<'a, Verification<AppTransaction>>;
+    fn app_transaction<'a>(
+        &'a self,
+        refresh: bool,
+    ) -> BackendFuture<'a, Verification<AppTransaction>>;
     fn on_transaction_update(&self, observer: UpdateObserver) -> Box<dyn FnOnce() + Send>;
 }
