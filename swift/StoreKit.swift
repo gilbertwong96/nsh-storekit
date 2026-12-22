@@ -168,8 +168,11 @@ enum StoreKitBridge {
             storeKitTransactionCache.remove(id)
             return
         }
+        // The cache stores every transaction, verified or not; the scans do
+        // the same so an unverified transaction can still be finished or
+        // recognized as already finished after a restart.
         for await result in Transaction.unfinished {
-            guard case .verified(let transaction) = result else { continue }
+            let transaction = result.unsafePayloadValue
             if String(transaction.id) == id {
                 await transaction.finish()
                 storeKitTransactionCache.remove(id)
@@ -177,7 +180,7 @@ enum StoreKitBridge {
             }
         }
         for await result in Transaction.all {
-            guard case .verified(let transaction) = result else { continue }
+            let transaction = result.unsafePayloadValue
             if String(transaction.id) == id {
                 storeKitTransactionCache.remove(id)
                 return
