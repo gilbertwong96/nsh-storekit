@@ -242,23 +242,32 @@ async function buy(productId: string): Promise<void> {
 
 async function sync(): Promise<void> {
   message.set("syncing");
+  const at = Date.now();
   try {
     await store.sync();
     message.set("sync complete");
+    await save("sandboxLastSync", { at, ok: true });
     await probe();
   } catch (error) {
     const detail = detailOf(error);
-    message.set(`sync failed: ${detail.code} ${detail.domain ?? ""} ${detail.rawCode ?? ""} ${detail.message}`);
+    message.set(
+      `sync failed: ${detail.code} ${detail.domain ?? ""} ${detail.rawCode ?? ""} ${detail.message}`,
+    );
+    await save("sandboxLastSync", { at, ok: false, error: detail.code, detail });
   }
 }
 
 async function finish(transactionId: string): Promise<void> {
+  const at = Date.now();
   try {
     await store.finish(transactionId);
     message.set(`finished ${transactionId}`);
+    await save("sandboxLastFinish", { at, ok: true, transactionId });
     await probe();
   } catch (error) {
-    message.set(`finish failed: ${codeOf(error)}`);
+    const detail = detailOf(error);
+    message.set(`finish failed: ${detail.code} ${detail.domain ?? ""} ${detail.message}`);
+    await save("sandboxLastFinish", { at, ok: false, transactionId, detail });
   }
 }
 
