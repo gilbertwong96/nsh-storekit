@@ -3,6 +3,7 @@ import {
   createStoreKit,
   type Product,
   type PurchaseResult,
+  type SubscriptionStatus,
   type Transaction,
   type Verification,
 } from "nsh-storekit";
@@ -51,12 +52,45 @@ function summarizeTransaction(verification: Verification<Transaction>) {
   const payload = verification.payload;
   return {
     id: payload.id,
+    originalId: payload.originalId,
     productId: payload.productId,
     productType: payload.productType,
     purchasedQuantity: payload.purchasedQuantity,
     verified: verification.verified,
     error: verification.error?.code,
+    expirationDateMs: payload.expirationDateMs ?? null,
+    revocationDateMs: payload.revocationDateMs ?? null,
+    ownershipType: payload.ownershipType,
+    transactionReason: payload.transactionReason ?? null,
+    offer: payload.offer ?? null,
     jwsLength: verification.jws.length,
+  };
+}
+
+function summarizeSubscriptionStatus(status: SubscriptionStatus) {
+  const renewal = status.renewalInfo;
+  const info = renewal.payload;
+  return {
+    state: status.state,
+    transaction: summarizeTransaction(status.transaction),
+    renewalInfo: {
+      verified: renewal.verified,
+      error: renewal.error?.code,
+      originalTransactionId: info.originalTransactionId,
+      currentProductId: info.currentProductId,
+      willAutoRenew: info.willAutoRenew,
+      autoRenewPreference: info.autoRenewPreference ?? null,
+      expirationReason: info.expirationReason ?? null,
+      priceIncreaseStatus: info.priceIncreaseStatus,
+      isInBillingRetry: info.isInBillingRetry,
+      gracePeriodExpirationDateMs: info.gracePeriodExpirationDateMs ?? null,
+      renewalDateMs: info.renewalDateMs ?? null,
+      renewalPrice: info.renewalPrice ?? null,
+      currencyCode: info.currencyCode ?? null,
+      offer: info.offer ?? null,
+      environment: info.environment ?? null,
+      jwsLength: renewal.jws.length,
+    },
   };
 }
 
@@ -86,9 +120,15 @@ async function probe(): Promise<void> {
     report.storefrontErrorDetail = detailOf(error);
   }
 
+  let subscriptionGroupId: string | null = null;
   try {
     const found = await store.products(PRODUCT_IDS);
     products.set(found);
+    for (const product of found) {
+      if (product.subscription && subscriptionGroupId === null) {
+        subscriptionGroupId = product.subscription.subscriptionGroupId;
+      }
+    }
     report.products = found.map((product) => ({
       id: product.id,
       type: product.type,
@@ -96,11 +136,39 @@ async function probe(): Promise<void> {
       displayPrice: product.displayPrice,
       currencyCode: product.currencyCode ?? null,
       eligibleForIntroOffer: product.subscription?.isEligibleForIntroOffer ?? null,
+      subscriptionGroupId: product.subscription?.subscriptionGroupId ?? null,
+      subscriptionPeriod: product.subscription?.subscriptionPeriod ?? null,
+      introductoryOffer: product.subscription?.introductoryOffer ?? null,
     }));
   } catch (error) {
     products.set([]);
     report.productsError = codeOf(error);
     report.productsErrorDetail = detailOf(error);
+  }
+
+  const latest: Record<string, unknown> = {};
+  for (const productId of PRODUCT_IDS) {
+    try {
+      const item = await store.latest(productId);
+      latest[productId] = item === null ? null : summarizeTransaction(item);
+    } catch (error) {
+      latest[productId] = {
+        error: codeOf(error),
+        detail: detailOf(error),
+      };
+    }
+  }
+  report.latest = latest;
+
+  report.subscriptionGroupId = subscriptionGroupId;
+  if (subscriptionGroupId !== null) {
+    try {
+      const statuses = await store.subscriptionStatus(subscriptionGroupId);
+      report.subscriptionStatus = statuses.map(summarizeSubscriptionStatus);
+    } catch (error) {
+      report.subscriptionStatusError = codeOf(error);
+      report.subscriptionStatusErrorDetail = detailOf(error);
+    }
   }
 
   try {
