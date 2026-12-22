@@ -296,12 +296,15 @@ export function memoryBackend(options: MemoryStoreKitOptions = {}): MemoryStoreK
 
     finishPurchase(answer: MemoryPurchaseAnswer) {
       if (pending === null) return false;
+      const runtimeAnswer: unknown = answer;
+      if (runtimeAnswer === null || runtimeAnswer === undefined) return false;
       const current = pending;
       pending = null;
-      if (typeof answer === "object") {
-        current.resolve(answer);
+      if (typeof runtimeAnswer === "object") {
+        current.resolve(runtimeAnswer as PurchaseResult);
         return true;
       }
+      if (typeof answer !== "string") return false;
       if (answer === "pending") {
         current.resolve({ state: "pending" });
         return true;

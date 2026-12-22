@@ -3,7 +3,9 @@ import {
   asStoreKitError,
   createStoreKit,
   StoreKitError,
+  type MemoryPurchaseAnswer,
   type Product,
+  type PurchaseOptions,
   type PurchaseResult,
   type SubscriptionStatus,
   type Transaction,
@@ -271,9 +273,15 @@ test("errors wrap and unavailable stores reject", async () => {
   const wrapped = asStoreKitError(new Error("boom"));
   expect(wrapped instanceof StoreKitError).toBe(true);
   expect(wrapped.code).toBe("ERR_STOREKIT_BACKEND");
-  expect(asStoreKitError({ code: "ERR_STOREKIT_NETWORK", message: "offline" }).code).toBe(
-    "ERR_STOREKIT_NETWORK",
-  );
+  const network = asStoreKitError({
+    code: "ERR_STOREKIT_NETWORK",
+    message: "offline",
+    domain: "StoreKitError",
+    rawCode: -1009,
+  });
+  expect(network.code).toBe("ERR_STOREKIT_NETWORK");
+  expect(network.domain).toBe("StoreKitError");
+  expect(network.rawCode).toBe(-1009);
   expect(asStoreKitError({ code: "ERR_NSH_HOST_ERROR", message: "ERR_STOREKIT_CANCELLED: no" }).code).toBe(
     "ERR_STOREKIT_CANCELLED",
   );
@@ -288,4 +296,28 @@ test("errors wrap and unavailable stores reject", async () => {
     code: "ERR_STOREKIT_NOT_AVAILABLE",
   });
   await expect(store.sync()).rejects.toMatchObject({ code: "ERR_STOREKIT_NOT_AVAILABLE" });
+});
+
+test("validation edges reject null options, oversized quantity, trailing newline ids, and null answers", async () => {
+  const backend = memoryBackend();
+  const store = createStoreKit({ backend });
+
+  await expect(
+    store.purchase("pro_unlock", null as unknown as PurchaseOptions),
+  ).rejects.toMatchObject({ code: "ERR_STOREKIT_INVALID_ARGUMENT" });
+  await expect(store.purchase("pro_unlock", { quantity: 4_294_967_296 })).rejects.toMatchObject({
+    code: "ERR_STOREKIT_INVALID_ARGUMENT",
+  });
+  await expect(store.finish("123\n")).rejects.toMatchObject({
+    code: "ERR_STOREKIT_INVALID_ARGUMENT",
+  });
+  await expect(
+    (store as { appTransaction(options: unknown): Promise<unknown> }).appTransaction(null),
+  ).rejects.toMatchObject({ code: "ERR_STOREKIT_INVALID_ARGUMENT" });
+
+  const pendingCall = store.purchase("pro_unlock");
+  expect(backend.finishPurchase(null as unknown as MemoryPurchaseAnswer)).toBe(false);
+  expect(backend.purchasePending()).toBe(true);
+  backend.finishPurchase("cancelled");
+  expect(await pendingCall).toEqual({ state: "cancelled" });
 });

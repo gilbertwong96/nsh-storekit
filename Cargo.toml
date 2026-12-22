@@ -15,7 +15,10 @@ include = [
   "/swift/**",
   "/tsx/**",
   "/tests/**",
-  "/examples/**",
+  "/examples/demo/App.tsx",
+  "/examples/demo/nsh.json",
+  "/examples/demo/tsconfig.json",
+  "/examples/demo/tests/**",
 ]
 
 [package.metadata.nsh.ios]

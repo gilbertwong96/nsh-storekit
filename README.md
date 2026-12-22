@@ -172,7 +172,8 @@ Errors are `StoreKitError` in TSX (`code`, optional `domain` and `rawCode`) and 
 ## Behavior rules and caveats
 
 - **`purchase()` does not emit an update event.** It returns its own transaction result; `onTransactionUpdate` reports out-of-band transactions (renewals, Ask to Buy approvals, Family Sharing, other devices) exactly as StoreKit 2 does. Reconcile on launch with `currentEntitlements()` and `unfinished()`: `Transaction.updates` is not durable storage, and the native JS hub buffers at most 64 updates arrived before a listener.
-- **Grant only verified transactions; finish only after delivering.** Unverified transactions are returned with `verified: false`, their payload, JWS and `error`; the library never turns them into success or drops them.
+- **Grant only verified transactions; finish only after delivering.** Unverified transactions are returned with `verified: false`, their payload, JWS and `error`; the library never turns them into success or drops them. `finish(id)` resolves known transactions in the Swift cache, `Transaction.unfinished` or `Transaction.all` regardless of verification, so an unverified unfinished transaction can still be cleared and a repeated `finish` stays idempotent.
+- **Update listener task.** While a JS `onTransactionUpdate` listener is registered, the native module runs a delivery task started with `CallCx::start`; NSH keeps `Core::async_calls_pending` true for such tasks (the same workaround `nsh-extra/push` uses because the public `CallCx` has no listener-task starter). Stop listeners when they are no longer needed; the task ends when the last listener stops.
 - **Trials.** StoreKit has no trial for non-consumables: an app-side trial is the app's own logic. Subscription introductory offers are exposed in `Product.subscription` (`introductoryOffer`, `isEligibleForIntroOffer`), and promotional offers are passed to `purchase` as a server-signed compact JWS.
 - **Quantity.** StoreKit 2 `Transaction` has no purchased-quantity field, so quantity > 1 consumables cannot be reconciled from the transaction alone.
 - **Offer period availability.** `TransactionOffer.period` is present only on iOS 18.4+/macOS 15.4+; full `RenewalInfo.offer` requires iOS 18+/macOS 15+. Below those versions the bridge fills `id`, `type` and `paymentMode` from back-deployed StoreKit properties and leaves `period` nil. The raw `jws` always contains the complete offer details.
@@ -193,7 +194,7 @@ cd examples/demo
 /Volumes/GILBERT/workspaces/rust/nsh/target/debug/nsh package --target macos
 ```
 
-Rust tests use `FakeBackend`; TSX tests and the demo use `memoryBackend`. No test contacts a real store account. On Apple hosts `build.rs` runs `swiftc` and links the static library, so compile/link errors surface there; real StoreKit behavior is verified in Sandbox/TestFlight.
+Rust tests use `FakeBackend`; TSX tests and the demo use `memoryBackend`. No test contacts a real store account. On Apple hosts `build.rs` runs `swiftc` and links the static library, so compile/link errors surface there; the Swift bridge has no automated unit-test harness (its mapping helpers are compiled and linked, and real StoreKit behavior is verified in Sandbox/TestFlight with the checklist below).
 
 ### Manual Sandbox / TestFlight checklist
 

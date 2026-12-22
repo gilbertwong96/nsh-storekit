@@ -114,7 +114,14 @@ impl StoreKitError {
     }
 
     pub(crate) fn into_js(self) -> JsError {
-        JsError::Error(self.message.clone()).with_code(self.code())
+        let mut error = JsError::Error(self.message.clone()).with_code(self.code());
+        if let Some(domain) = self.domain {
+            error = error.with("domain", domain);
+        }
+        if let Some(raw_code) = self.raw_code {
+            error = error.with("rawCode", raw_code);
+        }
+        error
     }
 }
 
@@ -178,6 +185,7 @@ pub fn from_swift_error_envelope(json: &str) -> StoreKitError {
             | "missingOfferParameters" => ErrorKind::InvalidOffer,
             _ => ErrorKind::Backend,
         },
+        "NSURLErrorDomain" => ErrorKind::Network,
         "Bridge" => match body.name.as_str() {
             "productNotFound" => ErrorKind::ProductNotFound,
             "transactionNotFound" => ErrorKind::TransactionNotFound,
@@ -220,5 +228,30 @@ impl FromStr for ErrorKind {
             "ERR_STOREKIT_BACKEND" => Self::Backend,
             _ => return Err(()),
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use nsh_core::element::JsError;
+
+    use super::{ErrorKind, StoreKitError};
+
+    #[test]
+    fn into_js_carries_domain_and_raw_code() {
+        let error = StoreKitError::new(ErrorKind::Backend)
+            .with_backend(Some("NSCocoaErrorDomain".into()), Some(42));
+        let js = error.into_js();
+        assert_eq!(js.code(), Some("ERR_STOREKIT_BACKEND"));
+        match js {
+            JsError::Fields(fields) => {
+                assert_eq!(
+                    fields.field("domain").and_then(|value| value.as_str()),
+                    Some("NSCocoaErrorDomain")
+                );
+                assert_eq!(fields.field("rawCode"), Some(&serde_json::json!(42)));
+            }
+            other => panic!("expected fields, got {other:?}"),
+        }
     }
 }

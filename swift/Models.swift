@@ -347,14 +347,14 @@ func subscriptionOfferType(_ type: Product.SubscriptionOffer.OfferType) -> Strin
     if type == .introductory { return "introductory" }
     if type == .promotional { return "promotional" }
     if #available(iOS 18.0, macOS 15.0, *), type == .winBack { return "winBack" }
-    return "other"
+    return type.rawValue
 }
 
 func subscriptionPaymentMode(_ mode: Product.SubscriptionOffer.PaymentMode) -> String {
     if mode == .freeTrial { return "freeTrial" }
     if mode == .payAsYouGo { return "payAsYouGo" }
     if mode == .payUpFront { return "payUpFront" }
-    return "other"
+    return mode.rawValue
 }
 
 func subscriptionOfferOut(_ offer: Product.SubscriptionOffer) -> SubscriptionOfferOut {
@@ -374,7 +374,7 @@ func transactionOfferType(_ type: Transaction.OfferType) -> String {
     if type == .promotional { return "promotional" }
     if type == .code { return "code" }
     if #available(iOS 18.0, macOS 15.0, *), type == .winBack { return "winBack" }
-    return "other"
+    return String(type.rawValue)
 }
 
 @available(iOS 17.2, macOS 14.2, *)
@@ -417,9 +417,13 @@ func transactionOfferOut(_ transaction: Transaction) -> TransactionOfferOut? {
     if #available(iOS 17.2, macOS 14.2, *), let offer = transaction.offer {
         return transactionOfferOut(offer)
     }
-    guard let id = transaction.offerID, !id.isEmpty else { return nil }
+    let rawID = transaction.offerID
+    let id = (rawID?.isEmpty ?? true) ? nil : rawID
     let type = transaction.offerType.map(transactionOfferType)
     let paymentMode = paymentModeFromString(transaction.offerPaymentModeStringRepresentation)
+    if id == nil && type == nil && paymentMode == nil {
+        return nil
+    }
     return TransactionOfferOut(id: id, type: type, paymentMode: paymentMode, period: nil)
 }
 
@@ -445,7 +449,7 @@ func renewalStateString(_ state: Product.SubscriptionInfo.RenewalState) -> Strin
     if state == .inBillingRetryPeriod { return "inBillingRetryPeriod" }
     if state == .inGracePeriod { return "inGracePeriod" }
     if state == .revoked { return "revoked" }
-    return "other"
+    return String(state.rawValue)
 }
 
 func expirationReasonString(_ reason: Product.SubscriptionInfo.RenewalInfo.ExpirationReason?) -> String? {
@@ -455,7 +459,7 @@ func expirationReasonString(_ reason: Product.SubscriptionInfo.RenewalInfo.Expir
     if reason == .didNotConsentToPriceIncrease { return "didNotConsentToPriceIncrease" }
     if reason == .productUnavailable { return "productUnavailable" }
     if reason == .unknown { return "unknown" }
-    return "other"
+    return String(reason.rawValue)
 }
 
 func priceIncreaseStatusString(_ status: Product.SubscriptionInfo.RenewalInfo.PriceIncreaseStatus) -> String {
@@ -559,21 +563,22 @@ func renewalInfoOut(_ info: Product.SubscriptionInfo.RenewalInfo) -> RenewalInfo
     let offer: TransactionOfferOut?
     if #available(iOS 18.0, macOS 15.0, *), let typed = info.offer {
         offer = transactionOfferOut(typed)
-    } else if let id = info.offerID, !id.isEmpty {
-        offer = TransactionOfferOut(
-            id: id,
-            type: info.offerType.map(transactionOfferType),
-            paymentMode: paymentModeFromString(info.offerPaymentModeStringRepresentation),
-            period: nil
-        )
     } else {
-        offer = nil
+        let rawID = info.offerID
+        let id = (rawID?.isEmpty ?? true) ? nil : rawID
+        let type = info.offerType.map(transactionOfferType)
+        let paymentMode = paymentModeFromString(info.offerPaymentModeStringRepresentation)
+        if id == nil && type == nil && paymentMode == nil {
+            offer = nil
+        } else {
+            offer = TransactionOfferOut(id: id, type: type, paymentMode: paymentMode, period: nil)
+        }
     }
     let currency: String?
     if #available(iOS 16.0, macOS 13.0, *) {
         currency = info.currency?.identifier
     } else {
-        currency = nil
+        currency = info.currencyCode
     }
     return RenewalInfoOut(
         originalTransactionId: String(info.originalTransactionID),

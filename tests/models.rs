@@ -252,3 +252,40 @@ fn hundred_transactions_round_trip() {
     );
     assert!(elapsed.as_secs_f64() < 1.0, "round-trip took {elapsed:?}");
 }
+
+#[test]
+fn optional_offer_fields_are_omitted_when_absent() {
+    let product = Product {
+        id: "pro_monthly".into(),
+        r#type: ProductType::AutoRenewable,
+        display_name: "Pro Monthly".into(),
+        description: "Monthly".into(),
+        price: "1.99".into(),
+        display_price: "US$1.99".into(),
+        currency_code: Some("USD".into()),
+        is_family_shareable: false,
+        subscription: Some(SubscriptionInfo {
+            subscription_group_id: "pro".into(),
+            subscription_period: period("month", 1),
+            is_eligible_for_intro_offer: false,
+            introductory_offer: None,
+            promotional_offers: vec![SubscriptionOffer {
+                id: None,
+                r#type: "promotional".into(),
+                payment_mode: "payAsYouGo".into(),
+                price: "0.99".into(),
+                display_price: "US$0.99".into(),
+                period: period("month", 1),
+                period_count: 1,
+            }],
+            win_back_offers: vec![],
+        }),
+    };
+    let value = serde_json::to_value(&product).unwrap();
+    assert!(value["subscription"].get("introductoryOffer").is_none());
+    assert!(
+        value["subscription"]["promotionalOffers"][0]
+            .get("id")
+            .is_none()
+    );
+}

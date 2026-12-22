@@ -29,11 +29,14 @@ function isUuid(value: string): boolean {
 }
 
 function validateOptions(options: PurchaseOptions): void {
+  if (options === null || typeof options !== "object" || Array.isArray(options)) {
+    invalid("purchase: options must be an object");
+  }
   if (
     options.quantity !== undefined &&
-    (!Number.isInteger(options.quantity) || options.quantity < 1)
+    (!Number.isInteger(options.quantity) || options.quantity < 1 || options.quantity > 0xffffffff)
   ) {
-    invalid("purchase: quantity must be an integer of at least 1");
+    invalid("purchase: quantity must be an integer between 1 and 4294967295");
   }
   if (options.appAccountToken !== undefined && !isUuid(options.appAccountToken)) {
     invalid("purchase: appAccountToken must be a UUID");
@@ -119,7 +122,11 @@ export class StoreKitClient {
   }
 
   async finish(transactionId: string): Promise<void> {
-    if (typeof transactionId !== "string" || !/^[0-9]+$/.test(transactionId)) {
+    if (
+      typeof transactionId !== "string" ||
+      !/^[0-9]+$/.test(transactionId) ||
+      /\s/.test(transactionId)
+    ) {
       invalid("finish: transactionId must be a non-empty decimal transaction id");
     }
     try {
@@ -188,6 +195,9 @@ export class StoreKitClient {
   }
 
   async appTransaction(options: AppTransactionOptions = {}): Promise<Verification<AppTransaction>> {
+    if (options === null || typeof options !== "object" || Array.isArray(options)) {
+      invalid("appTransaction: options must be an object");
+    }
     try {
       return await this.backend.appTransaction(options.refresh === true);
     } catch (error) {

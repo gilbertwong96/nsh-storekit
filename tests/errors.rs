@@ -126,3 +126,14 @@ fn unknown_and_malformed_envelopes_become_backend_with_raw_details() {
     assert_eq!(malformed.message(), "not json");
     assert_eq!(malformed.raw_code(), None);
 }
+
+#[test]
+fn bare_url_error_maps_to_network() {
+    let error = mapped(
+        r#"{"error":{"domain":"NSURLErrorDomain","name":"urlError","message":"offline","code":-1009,"nsDomain":"NSURLErrorDomain"}}"#
+            .into(),
+    );
+    assert_eq!(error.kind(), ErrorKind::Network);
+    assert_eq!(error.code(), "ERR_STOREKIT_NETWORK");
+    assert_eq!(error.message(), "offline");
+}

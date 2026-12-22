@@ -303,6 +303,12 @@ impl UpdateHub {
 
     fn requeue(&self, updates: impl IntoIterator<Item = TransactionUpdate>) {
         let mut state = self.lock();
+        // Updates were fanned out to every live subscriber when they were
+        // delivered; once another VM is still subscribed, buffering them again
+        // would hand stale duplicates to a later VM.
+        if !state.subscribers.is_empty() {
+            return;
+        }
         state.pending.extend(updates);
         while state.pending.len() > MAX_PENDING {
             state.pending.pop_front();
@@ -365,6 +371,11 @@ fn subscribe(listeners: &Rc<Listeners>, cx: &CallCx<'_>) {
     let (id, receiver) = HUB.subscribe();
     listeners.subscriber.set(Some(id));
     *listeners.receiver.borrow_mut() = Some(receiver);
+    // NSH's public `CallCx` has no listener-task starter (`listen` is
+    // crate-private), so the deliver loop is an ordinary task and keeps
+    // `Core::async_calls_pending` true while a listener is attached. This is
+    // the same workaround nsh-extra/push uses; the task ends when the last
+    // listener stops.
     cx.start(deliver(Rc::downgrade(listeners)));
 }
 
@@ -419,10 +430,11 @@ async fn deliver(listeners: Weak<Listeners>) {
 
 #[cfg(test)]
 mod tests {
-    use super::{UpdateHub, dispatch};
+    use super::{HUB, Listeners, UpdateHub, dispatch};
     use crate::{
         FakeBackend, Product, ProductType, StoreKit, Transaction, TransactionUpdate, Verification,
     };
+    use nsh_core::element::Local;
     use std::sync::Arc;
 
     fn product(id: &str) -> Product {
@@ -648,6 +660,57 @@ mod tests {
     }
 
     #[test]
+    fn hub_requeue_with_live_subscriber_does_not_leave_stale_pending() {
+        let hub = UpdateHub::new();
+        let (first_id, mut first) = hub.subscribe();
+        let (_second_id, mut second) = hub.subscribe();
+        hub.deliver(update("1"));
+        assert_eq!(receive_all(&mut first), vec!["1"]);
+        assert_eq!(receive_all(&mut second), vec!["1"]);
+        hub.unsubscribe(first_id);
+        hub.requeue(vec![update("1")]);
+        assert_eq!(hub.pending_len(), 0);
+        let (third_id, mut third) = hub.subscribe();
+        assert!(receive_all(&mut third).is_empty());
+        hub.deliver(update("2"));
+        assert_eq!(receive_all(&mut second), vec!["2"]);
+        assert_eq!(receive_all(&mut third), vec!["2"]);
+        hub.unsubscribe(third_id);
+    }
+
+    #[test]
+    fn listeners_drain_undelivered_collects_queued_updates() {
+        let listeners = Listeners::default();
+        let (sender, receiver) = tokio::sync::mpsc::unbounded_channel();
+        sender.send(update("1")).unwrap();
+        sender.send(update("2")).unwrap();
+        *listeners.receiver.borrow_mut() = Some(receiver);
+        let mut updates = Vec::new();
+        listeners.drain_undelivered(&mut updates);
+        let ids: Vec<&str> = updates
+            .iter()
+            .map(|item| item.transaction.payload.id.as_str())
+            .collect();
+        assert_eq!(ids, vec!["1", "2"]);
+        assert!(listeners.receiver.borrow().is_none());
+    }
+
+    #[test]
+    fn listeners_stop_and_close_requeue_undelivered_to_hub() {
+        let listeners = std::rc::Rc::new(Listeners::default());
+        let (id, receiver) = HUB.subscribe();
+        listeners.subscriber.set(Some(id));
+        *listeners.receiver.borrow_mut() = Some(receiver);
+        HUB.deliver(update("7"));
+        listeners.close();
+        assert!(listeners.subscriber.get().is_none());
+        assert!(listeners.receiver.borrow().is_none());
+        let (next_id, mut next) = HUB.subscribe();
+        assert_eq!(receive_all(&mut next), vec!["7"]);
+        HUB.unsubscribe(next_id);
+    }
+
+    #[test]
     fn hub_returns_undelivered_or_handles_dead_subscriber() {
         let hub = UpdateHub::new();
         let (alive_id, mut alive) = hub.subscribe();
@@ -665,8 +728,9 @@ mod tests {
         assert_eq!(hub.subscriber_count(), 0);
         hub.deliver(update("2"));
         assert_eq!(hub.pending_len(), 1);
-        let (_id, mut next) = hub.subscribe();
+        let (next_id, mut next) = hub.subscribe();
         assert_eq!(receive_all(&mut next), vec!["2"]);
+        hub.unsubscribe(next_id);
 
         let updates: Vec<TransactionUpdate> = (0..80).map(|i| update(&i.to_string())).collect();
         hub.requeue(updates);

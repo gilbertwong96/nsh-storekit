@@ -71,6 +71,7 @@ pub struct SubscriptionPeriod {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SubscriptionOffer {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub id: Option<String>,
     pub r#type: String,
     pub payment_mode: String,
@@ -86,6 +87,7 @@ pub struct SubscriptionInfo {
     pub subscription_group_id: String,
     pub subscription_period: SubscriptionPeriod,
     pub is_eligible_for_intro_offer: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub introductory_offer: Option<SubscriptionOffer>,
     pub promotional_offers: Vec<SubscriptionOffer>,
     pub win_back_offers: Vec<SubscriptionOffer>,
