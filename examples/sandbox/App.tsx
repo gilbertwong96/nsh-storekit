@@ -32,6 +32,21 @@ function codeOf(error: unknown): string {
   return "ERR_STOREKIT_BACKEND";
 }
 
+function detailOf(error: unknown) {
+  const raw = (error ?? {}) as {
+    code?: unknown;
+    message?: unknown;
+    domain?: unknown;
+    rawCode?: unknown;
+  };
+  return {
+    code: typeof raw.code === "string" ? raw.code : "ERR_STOREKIT_BACKEND",
+    message: typeof raw.message === "string" ? raw.message : String(error),
+    domain: typeof raw.domain === "string" ? raw.domain : undefined,
+    rawCode: typeof raw.rawCode === "number" ? raw.rawCode : undefined,
+  };
+}
+
 function summarizeTransaction(verification: Verification<Transaction>) {
   const payload = verification.payload;
   return {
@@ -68,6 +83,7 @@ async function probe(): Promise<void> {
     report.storefront = await store.storefront();
   } catch (error) {
     report.storefrontError = codeOf(error);
+    report.storefrontErrorDetail = detailOf(error);
   }
 
   try {
@@ -84,6 +100,7 @@ async function probe(): Promise<void> {
   } catch (error) {
     products.set([]);
     report.productsError = codeOf(error);
+    report.productsErrorDetail = detailOf(error);
   }
 
   try {
@@ -93,6 +110,7 @@ async function probe(): Promise<void> {
   } catch (error) {
     entitlements.set([]);
     report.entitlementsError = codeOf(error);
+    report.entitlementsErrorDetail = detailOf(error);
   }
 
   try {
@@ -102,6 +120,7 @@ async function probe(): Promise<void> {
   } catch (error) {
     unfinished.set([]);
     report.unfinishedError = codeOf(error);
+    report.unfinishedErrorDetail = detailOf(error);
   }
 
   try {
@@ -114,6 +133,7 @@ async function probe(): Promise<void> {
     };
   } catch (error) {
     report.appTransactionError = codeOf(error);
+    report.appTransactionErrorDetail = detailOf(error);
   }
 
   const encoded = JSON.stringify(report);
@@ -147,7 +167,8 @@ async function buy(productId: string): Promise<void> {
     message.set(`purchase ${productId}: ${result.state}`);
     await probe();
   } catch (error) {
-    message.set(`purchase ${productId} failed: ${codeOf(error)}`);
+    const detail = detailOf(error);
+    message.set(`purchase ${productId} failed: ${detail.code} ${detail.domain ?? ""} ${detail.rawCode ?? ""} ${detail.message}`);
   }
 }
 
@@ -158,7 +179,8 @@ async function sync(): Promise<void> {
     message.set("sync complete");
     await probe();
   } catch (error) {
-    message.set(`sync failed: ${codeOf(error)}`);
+    const detail = detailOf(error);
+    message.set(`sync failed: ${detail.code} ${detail.domain ?? ""} ${detail.rawCode ?? ""} ${detail.message}`);
   }
 }
 
