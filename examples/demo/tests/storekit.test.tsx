@@ -24,6 +24,7 @@ function transaction(id: string, productId = "pro_unlock", purchaseDateMs = 1_70
     purchaseDateMs,
     originalPurchaseDateMs: purchaseDateMs,
     isUpgraded: false,
+    purchasedQuantity: 1,
     ownershipType: "purchased",
     transactionReason: "purchase",
     storefront: "HKG",
@@ -320,4 +321,41 @@ test("validation edges reject null options, oversized quantity, trailing newline
   expect(backend.purchasePending()).toBe(true);
   backend.finishPurchase("cancelled");
   expect(await pendingCall).toEqual({ state: "cancelled" });
+});
+
+test("nested offer fields reject null and non-object values with invalid argument", async () => {
+  const store = createStoreKit({ backend: memoryBackend() });
+
+  await expect(
+    store.purchase("pro_unlock", {
+      promotionalOffer: null as unknown as PurchaseOptions["promotionalOffer"],
+    }),
+  ).rejects.toMatchObject({ code: "ERR_STOREKIT_INVALID_ARGUMENT" });
+  await expect(
+    store.purchase("pro_unlock", {
+      winBackOfferId: null as unknown as string,
+    }),
+  ).rejects.toMatchObject({ code: "ERR_STOREKIT_INVALID_ARGUMENT" });
+  await expect(
+    store.purchase("pro_unlock", {
+      appAccountToken: 123 as unknown as string,
+    }),
+  ).rejects.toMatchObject({ code: "ERR_STOREKIT_INVALID_ARGUMENT" });
+});
+
+test("memory transactions carry purchasedQuantity and product order follows the request", async () => {
+  const backend = memoryBackend();
+  const store = createStoreKit({ backend });
+  expect((await store.products(["pro_monthly", "pro_unlock"])).map((item) => item.id)).toEqual([
+    "pro_monthly",
+    "pro_unlock",
+  ]);
+
+  const call = store.purchase("coins_100", { quantity: 2 });
+  backend.finishPurchase("purchased");
+  const result = await call;
+  expect(result.state).toBe("purchased");
+  if (result.state === "purchased") {
+    expect(result.transaction.payload.purchasedQuantity).toBe(1);
+  }
 });

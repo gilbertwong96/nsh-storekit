@@ -21,6 +21,7 @@ fn empty_transaction(id: &str) -> Transaction {
         expiration_date_ms: None,
         revocation_date_ms: None,
         is_upgraded: false,
+        purchased_quantity: 1,
         ownership_type: "purchased".into(),
         transaction_reason: Some("purchase".into()),
         offer: None,
@@ -181,6 +182,7 @@ fn verification_json_preserves_unverified_and_large_ids() {
     assert_eq!(value["error"]["code"], json!("invalidSignature"));
     assert_eq!(value["jws"], json!("eyJ..."));
     assert_eq!(value["signedDateMs"].as_u64(), Some(1_700_000_000_000));
+    assert_eq!(value["payload"]["purchasedQuantity"], json!(1));
 
     let verified = Verification {
         payload: transaction,
@@ -288,4 +290,46 @@ fn optional_offer_fields_are_omitted_when_absent() {
             .get("id")
             .is_none()
     );
+}
+
+#[test]
+fn transaction_purchased_quantity_defaults_to_one_and_round_trips() {
+    let mut value = serde_json::to_value(empty_transaction("1001")).unwrap();
+    value.as_object_mut().unwrap().remove("purchasedQuantity");
+    let decoded: Transaction = serde_json::from_value(value).unwrap();
+    assert_eq!(decoded.purchased_quantity, 1);
+
+    let mut original = empty_transaction("1002");
+    original.purchased_quantity = 3;
+    let json = serde_json::to_string(&original).unwrap();
+    assert_eq!(
+        serde_json::from_str::<Transaction>(&json).unwrap(),
+        original
+    );
+}
+
+#[test]
+fn hundred_products_round_trip() {
+    let products: Vec<Product> = (0..100)
+        .map(|index| Product {
+            id: format!("product_{index}"),
+            r#type: ProductType::NonConsumable,
+            display_name: format!("Product {index}"),
+            description: "A product".into(),
+            price: "38".into(),
+            display_price: "HK$38.00".into(),
+            currency_code: Some("HKD".into()),
+            is_family_shareable: false,
+            subscription: None,
+        })
+        .collect();
+
+    let start = Instant::now();
+    let json = serde_json::to_string(&products).unwrap();
+    let decoded: Vec<Product> = serde_json::from_str(&json).unwrap();
+    let elapsed = start.elapsed();
+
+    assert_eq!(decoded, products);
+    eprintln!("100 products round-trip: {elapsed:?}, {} bytes", json.len());
+    assert!(elapsed.as_secs_f64() < 1.0, "round-trip took {elapsed:?}");
 }

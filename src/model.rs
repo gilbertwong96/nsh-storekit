@@ -141,6 +141,10 @@ pub struct TransactionOffer {
     pub period: Option<SubscriptionPeriod>,
 }
 
+fn default_purchased_quantity() -> u32 {
+    1
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Transaction {
@@ -160,6 +164,8 @@ pub struct Transaction {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub revocation_date_ms: Option<u64>,
     pub is_upgraded: bool,
+    #[serde(default = "default_purchased_quantity")]
+    pub purchased_quantity: u32,
     pub ownership_type: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub transaction_reason: Option<String>,

@@ -303,6 +303,9 @@ impl UpdateHub {
 
     fn requeue(&self, updates: impl IntoIterator<Item = TransactionUpdate>) {
         let mut state = self.lock();
+        state
+            .subscribers
+            .retain(|subscriber| !subscriber.sender.is_closed());
         // Updates were fanned out to every live subscriber when they were
         // delivered; once another VM is still subscribed, buffering them again
         // would hand stale duplicates to a later VM.
@@ -465,6 +468,7 @@ mod tests {
             expiration_date_ms: None,
             revocation_date_ms: None,
             is_upgraded: false,
+            purchased_quantity: 1,
             ownership_type: "purchased".into(),
             transaction_reason: Some("purchase".into()),
             offer: None,
@@ -676,6 +680,18 @@ mod tests {
         assert_eq!(receive_all(&mut second), vec!["2"]);
         assert_eq!(receive_all(&mut third), vec!["2"]);
         hub.unsubscribe(third_id);
+    }
+
+    #[test]
+    fn hub_requeue_prunes_closed_subscribers_before_buffering() {
+        let hub = UpdateHub::new();
+        let (_id, dead) = hub.subscribe();
+        drop(dead);
+        hub.requeue(vec![update("5")]);
+        assert_eq!(hub.pending_len(), 1);
+        let (next_id, mut next) = hub.subscribe();
+        assert_eq!(receive_all(&mut next), vec!["5"]);
+        hub.unsubscribe(next_id);
     }
 
     #[test]

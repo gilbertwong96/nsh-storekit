@@ -38,17 +38,31 @@ function validateOptions(options: PurchaseOptions): void {
   ) {
     invalid("purchase: quantity must be an integer between 1 and 4294967295");
   }
-  if (options.appAccountToken !== undefined && !isUuid(options.appAccountToken)) {
-    invalid("purchase: appAccountToken must be a UUID");
+  if (
+    options.appAccountToken !== undefined &&
+    (typeof options.appAccountToken !== "string" || !isUuid(options.appAccountToken))
+  ) {
+    invalid("purchase: appAccountToken must be a UUID string");
   }
   if (options.promotionalOffer !== undefined) {
-    const offer = options.promotionalOffer;
-    if (offer.offerId.trim() === "" || offer.compactJws.trim() === "") {
+    const offer: unknown = options.promotionalOffer;
+    if (
+      offer === null ||
+      typeof offer !== "object" ||
+      Array.isArray(offer) ||
+      typeof (offer as { offerId?: unknown }).offerId !== "string" ||
+      typeof (offer as { compactJws?: unknown }).compactJws !== "string" ||
+      (offer as { offerId: string }).offerId.trim() === "" ||
+      (offer as { compactJws: string }).compactJws.trim() === ""
+    ) {
       invalid("purchase: promotionalOffer needs a non-empty offerId and compactJws");
     }
   }
-  if (options.winBackOfferId !== undefined && options.winBackOfferId.trim() === "") {
-    invalid("purchase: winBackOfferId must not be empty");
+  if (
+    options.winBackOfferId !== undefined &&
+    (typeof options.winBackOfferId !== "string" || options.winBackOfferId.trim() === "")
+  ) {
+    invalid("purchase: winBackOfferId must be a non-empty string");
   }
 }
 

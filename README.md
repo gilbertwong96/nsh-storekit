@@ -147,7 +147,7 @@ interface Verification<T> {
 }
 ```
 
-IDs and prices are strings (64-bit transaction ids stay exact); times are integer milliseconds. Optional fields are omitted in JSON.
+IDs and prices are strings (64-bit transaction ids stay exact); times are integer milliseconds; `purchasedQuantity` is a positive integer (1 by default). Optional fields are omitted in JSON.
 
 ## Error codes
 
@@ -175,7 +175,7 @@ Errors are `StoreKitError` in TSX (`code`, optional `domain` and `rawCode`) and 
 - **Grant only verified transactions; finish only after delivering.** Unverified transactions are returned with `verified: false`, their payload, JWS and `error`; the library never turns them into success or drops them. `finish(id)` resolves known transactions in the Swift cache, `Transaction.unfinished` or `Transaction.all` regardless of verification, so an unverified unfinished transaction can still be cleared and a repeated `finish` stays idempotent.
 - **Update listener task.** While a JS `onTransactionUpdate` listener is registered, the native module runs a delivery task started with `CallCx::start`; NSH keeps `Core::async_calls_pending` true for such tasks (the same workaround `nsh-extra/push` uses because the public `CallCx` has no listener-task starter). Stop listeners when they are no longer needed; the task ends when the last listener stops.
 - **Trials.** StoreKit has no trial for non-consumables: an app-side trial is the app's own logic. Subscription introductory offers are exposed in `Product.subscription` (`introductoryOffer`, `isEligibleForIntroOffer`), and promotional offers are passed to `purchase` as a server-signed compact JWS.
-- **Quantity.** StoreKit 2 `Transaction` has no purchased-quantity field, so quantity > 1 consumables cannot be reconciled from the transaction alone.
+- **Quantity.** `Transaction.purchasedQuantity` carries the purchased quantity (StoreKit 2 exposes it on every transaction; the Rust model decodes a missing field in older JSON as `1`). Use it to reconcile `purchase(productId, { quantity })` rather than assuming one unit.
 - **Offer period availability.** `TransactionOffer.period` is present only on iOS 18.4+/macOS 15.4+; full `RenewalInfo.offer` requires iOS 18+/macOS 15+. Below those versions the bridge fills `id`, `type` and `paymentMode` from back-deployed StoreKit properties and leaves `period` nil. The raw `jws` always contains the complete offer details.
 - **No StoreKit 1, UI helper sheets or server validation in v1.** No manage-subscriptions, offer-code redemption or refund sheets; no App Store Server API. Forward `jws` to your own server if you need server-side validation.
 - **Targets.** The default nshm entry compiles on every target with an unavailable stub, so static imports work everywhere. If an app lists the nshm with `"targets": ["ios", "macos"]`, TSX must not statically import `nsh-storekit/native` on other targets; use a dynamic `import()` behind `platform.os` or a `"resolve"` alias for a stand-in, as described in NSH's nshm docs.

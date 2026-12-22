@@ -12,7 +12,7 @@ mod options;
 mod platform;
 mod storekit;
 
-pub use backend::{Backend, UpdateObserver};
+pub use backend::{Backend, BackendFuture, UpdateObserver};
 pub use error::{ErrorKind, StoreKitError, from_swift_error_envelope};
 pub use events::UpdateSubscription;
 pub use fake::{FakeBackend, HeldPurchase};

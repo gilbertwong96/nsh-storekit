@@ -133,6 +133,7 @@ function fakeTransaction(product: Product, id: string, storefront: Storefront): 
     purchaseDateMs: NOW_MS,
     originalPurchaseDateMs: NOW_MS,
     isUpgraded: false,
+    purchasedQuantity: 1,
     ownershipType: "purchased",
     transactionReason: "purchase",
     storefront: storefront.countryCode,
@@ -188,7 +189,13 @@ export function memoryBackend(options: MemoryStoreKitOptions = {}): MemoryStoreK
     async products(ids) {
       calls.push("products");
       ensureAvailable();
-      return products.filter((product) => ids.includes(product.id));
+      const byId = new Map(products.map((product) => [product.id, product]));
+      const found: Product[] = [];
+      for (const id of ids) {
+        const product = byId.get(id);
+        if (product !== undefined && !found.includes(product)) found.push(product);
+      }
+      return found;
     },
 
     purchase(productId, _options: PurchaseOptions) {
@@ -298,9 +305,11 @@ export function memoryBackend(options: MemoryStoreKitOptions = {}): MemoryStoreK
       if (pending === null) return false;
       const runtimeAnswer: unknown = answer;
       if (runtimeAnswer === null || runtimeAnswer === undefined) return false;
+      const isObject = typeof runtimeAnswer === "object";
+      if (!isObject && typeof runtimeAnswer !== "string") return false;
       const current = pending;
       pending = null;
-      if (typeof runtimeAnswer === "object") {
+      if (isObject) {
         current.resolve(runtimeAnswer as PurchaseResult);
         return true;
       }
@@ -381,7 +390,11 @@ export function memoryBackend(options: MemoryStoreKitOptions = {}): MemoryStoreK
 
     emitTransactionUpdate(update) {
       for (const listener of [...listeners]) {
-        listener(update);
+        try {
+          listener(update);
+        } catch (error) {
+          console.warn("nsh-storekit: memory transaction update listener failed", error);
+        }
       }
     },
 

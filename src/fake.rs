@@ -241,6 +241,7 @@ fn fake_transaction(id: String, product: &Product) -> Transaction {
         expiration_date_ms: None,
         revocation_date_ms: None,
         is_upgraded: false,
+        purchased_quantity: 1,
         ownership_type: "purchased".into(),
         transaction_reason: Some("purchase".into()),
         offer: None,

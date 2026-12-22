@@ -11,8 +11,7 @@ use crate::{
     options::PurchaseOptions,
 };
 
-pub(crate) type BackendFuture<'a, T> =
-    Pin<Box<dyn Future<Output = Result<T, StoreKitError>> + Send + 'a>>;
+pub type BackendFuture<'a, T> = Pin<Box<dyn Future<Output = Result<T, StoreKitError>> + Send + 'a>>;
 
 pub type UpdateObserver = Arc<dyn Fn(TransactionUpdate) + Send + Sync>;
 

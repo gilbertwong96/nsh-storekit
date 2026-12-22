@@ -74,6 +74,7 @@ export interface Transaction {
   expirationDateMs?: number;
   revocationDateMs?: number;
   isUpgraded: boolean;
+  purchasedQuantity: number;
   ownershipType: string;
   transactionReason?: string;
   offer?: TransactionOffer;

@@ -41,6 +41,7 @@ fn transaction(id: &str, product_id: &str) -> Transaction {
         expiration_date_ms: None,
         revocation_date_ms: None,
         is_upgraded: false,
+        purchased_quantity: 1,
         ownership_type: "purchased".into(),
         transaction_reason: Some("purchase".into()),
         offer: None,

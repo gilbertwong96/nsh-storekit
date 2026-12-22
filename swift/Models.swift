@@ -117,6 +117,7 @@ struct TransactionOut: Encodable {
     let expirationDateMs: UInt64?
     let revocationDateMs: UInt64?
     let isUpgraded: Bool
+    let purchasedQuantity: UInt32
     let ownershipType: String
     let transactionReason: String?
     let offer: TransactionOfferOut?
@@ -284,6 +285,16 @@ func errorEnvelopeJSON(_ error: Error) -> String {
                 code: urlError.map { Int64($0.code.rawValue) },
                 nsDomain: "NSURLErrorDomain"
             )
+        } else if name == "systemError",
+                  let inner = Mirror(reflecting: error).children.first?.value {
+            let nsError = inner as? NSError
+            body = ErrorBody(
+                domain: "NSError",
+                name: name,
+                message: error.localizedDescription,
+                code: nsError.map { Int64($0.code) },
+                nsDomain: nsError?.domain
+            )
         } else {
             body = ErrorBody(
                 domain: "StoreKitError",
@@ -373,7 +384,8 @@ func transactionOfferType(_ type: Transaction.OfferType) -> String {
     if type == .introductory { return "introductory" }
     if type == .promotional { return "promotional" }
     if type == .code { return "code" }
-    if #available(iOS 18.0, macOS 15.0, *), type == .winBack { return "winBack" }
+    if type == .winBack { return "winBack" }
+    if type == .retention { return "retention" }
     return String(type.rawValue)
 }
 
@@ -459,6 +471,7 @@ func expirationReasonString(_ reason: Product.SubscriptionInfo.RenewalInfo.Expir
     if reason == .didNotConsentToPriceIncrease { return "didNotConsentToPriceIncrease" }
     if reason == .productUnavailable { return "productUnavailable" }
     if reason == .unknown { return "unknown" }
+    if reason == .unbundled { return "unbundled" }
     return String(reason.rawValue)
 }
 
@@ -519,6 +532,7 @@ func transactionOut(_ transaction: Transaction) -> TransactionOut {
         expirationDateMs: transaction.expirationDate.map(ms),
         revocationDateMs: transaction.revocationDate.map(ms),
         isUpgraded: transaction.isUpgraded,
+        purchasedQuantity: UInt32(max(0, transaction.purchasedQuantity)),
         ownershipType: ownershipTypeString(transaction.ownershipType),
         transactionReason: transactionReason(transaction),
         offer: transactionOfferOut(transaction),
@@ -544,7 +558,7 @@ func verificationErrorCode<T>(_ error: VerificationResult<T>.VerificationError) 
 }
 
 func verificationErrorOut<T>(_ error: VerificationResult<T>.VerificationError) -> VerificationErrorOut {
-    VerificationErrorOut(code: verificationErrorCode(error), message: String(describing: error))
+    VerificationErrorOut(code: verificationErrorCode(error), message: error.localizedDescription)
 }
 
 func transactionVerification(_ result: VerificationResult<Transaction>) -> VerificationOut<TransactionOut> {
