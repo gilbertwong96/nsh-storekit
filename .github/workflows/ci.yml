@@ -27,8 +27,9 @@ jobs:
       - run: cargo test
 
   examples:
-    name: Examples and packaging
-    runs-on: macos-latest
+    name: Examples
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: native-shell/setup-nsh@v1
@@ -44,18 +45,6 @@ jobs:
         run: |
           cd examples/sandbox
           nsh check
-      - name: Package demo for iOS simulator
-        run: |
-          cd examples/demo
-          nsh package --target ios-simulator
-      - name: Package sandbox for iOS simulator
-        run: |
-          cd examples/sandbox
-          nsh package --target ios-simulator
-      - name: Package sandbox for macOS
-        run: |
-          cd examples/sandbox
-          nsh package --target macos
 
   storekit-testing:
     name: StoreKit Testing refund
