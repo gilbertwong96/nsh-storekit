@@ -1,11 +1,13 @@
 [![CI](https://github.com/gilbertwong96/nsh-storekit/actions/workflows/ci.yml/badge.svg)](https://github.com/gilbertwong96/nsh-storekit/actions/workflows/ci.yml)
 [![codecov](https://codecov.io/gh/gilbertwong96/nsh-storekit/branch/main/graph/badge.svg)](https://codecov.io/gh/gilbertwong96/nsh-storekit)
+[![crates.io](https://img.shields.io/crates/v/nsh-storekit.svg)](https://crates.io/crates/nsh-storekit)
+[![docs.rs](https://img.shields.io/docsrs/nsh-storekit)](https://docs.rs/nsh-storekit)
 
 # nsh-storekit
 
 StoreKit 2 for [Native Shell](https://nsh.dev) (NSH) apps, in Rust and TSX: products, purchases, restores, entitlements, subscription status, renewal info, and `Transaction.updates`.
 
-The crate is an nshm (`nsh add nsh-storekit`) with:
+The crate is an nshm on [crates.io](https://crates.io/crates/nsh-storekit) (`nsh add nsh-storekit`) with:
 
 - a Swift static library compiled by `build.rs` that calls StoreKit 2 on iOS 15+ and macOS 14+;
 - a typed Rust facade (`StoreKit`) with a `Backend` trait and `FakeBackend` for tests;
@@ -23,13 +25,21 @@ It is StoreKit 2 only. StoreKit 1, receipt validation servers, StoreKit UI helpe
 
 ## Install
 
-Once published:
+In an NSH app:
 
 ```sh
 nsh add nsh-storekit
 ```
 
-During development, point the app at this directory:
+Pin a version line with `nsh add nsh-storekit@0.1`.
+
+Or add the crate to a Rust project:
+
+```sh
+cargo add nsh-storekit
+```
+
+To work against a local checkout instead:
 
 ```json
 {
