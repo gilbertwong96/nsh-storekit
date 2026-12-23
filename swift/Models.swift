@@ -649,7 +649,12 @@ func subscriptionStatusOut(_ status: Product.SubscriptionInfo.Status) -> Subscri
 
 @available(iOS 16.0, macOS 13.0, *)
 func appTransactionOut(_ transaction: AppTransaction) -> AppTransactionOut {
-    AppTransactionOut(
+    #if compiler(>=6.4)
+    let revocationDateMs = transaction.revocationDate.map(ms)
+    #else
+    let revocationDateMs: UInt64? = nil
+    #endif
+    return AppTransactionOut(
         appId: transaction.appID.map(String.init),
         appTransactionId: transaction.appTransactionID,
         bundleId: transaction.bundleID,
@@ -659,11 +664,7 @@ func appTransactionOut(_ transaction: AppTransaction) -> AppTransactionOut {
         originalPurchaseDateMs: ms(transaction.originalPurchaseDate),
         environment: transaction.environment.rawValue,
         preorderDateMs: transaction.preorderDate.map(ms),
-        #if compiler(>=6.4)
-        revocationDateMs: transaction.revocationDate.map(ms),
-        #else
-        revocationDateMs: nil,
-        #endif
+        revocationDateMs: revocationDateMs,
         signedDateMs: ms(transaction.signedDate)
     )
 }
