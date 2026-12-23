@@ -2,6 +2,7 @@ import { Scroll, Storage, Text, View, mount, signal } from "nsh";
 import {
   createStoreKit,
   type Product,
+  type PurchaseOptions,
   type PurchaseResult,
   type SubscriptionStatus,
   type Transaction,
@@ -225,10 +226,11 @@ store.onTransactionUpdate((update) => {
   void probe();
 });
 
-async function buy(productId: string): Promise<void> {
-  message.set(`buying ${productId}`);
+async function buy(productId: string, options: PurchaseOptions = {}): Promise<void> {
+  const label = options.simulateAskToBuy === true ? `${productId} (Ask to Buy)` : productId;
+  message.set(`buying ${label}`);
   try {
-    const result: PurchaseResult = await store.purchase(productId);
+    const result: PurchaseResult = await store.purchase(productId, options);
     let summary: Record<string, unknown> = { state: result.state };
     if (result.state === "purchased") {
       summary = { state: result.state, transaction: summarizeTransaction(result.transaction) };
@@ -242,6 +244,34 @@ async function buy(productId: string): Promise<void> {
     const detail = detailOf(error);
     message.set(`purchase ${productId} failed: ${detail.code} ${detail.domain ?? ""} ${detail.rawCode ?? ""} ${detail.message}`);
   }
+}
+
+async function finishAll(): Promise<void> {
+  const ids = [...unfinished()];
+  if (ids.length === 0) {
+    message.set("nothing unfinished");
+    return;
+  }
+  const at = Date.now();
+  const errors: Record<string, unknown>[] = [];
+  let finished = 0;
+  for (const id of ids) {
+    try {
+      await store.finish(id);
+      finished += 1;
+    } catch (error) {
+      errors.push({ id, detail: detailOf(error) });
+    }
+  }
+  message.set(`finished ${finished}/${ids.length}`);
+  await save("sandboxLastFinishAll", {
+    at,
+    ok: errors.length === 0,
+    finished,
+    total: ids.length,
+    errors,
+  });
+  await probe();
 }
 
 async function refundUnlock(): Promise<void> {
@@ -346,6 +376,12 @@ function App() {
         <View class="flex-row flex-wrap gap-2">
           <Action testID="probe" label="Probe" onPress={() => void probe()} />
           <Action testID="sync" label="Restore (sync)" onPress={() => void sync()} />
+          <Action testID="finish-all" label="Finish all" onPress={() => void finishAll()} />
+          <Action
+            testID="buy-ask-to-buy"
+            label="Ask to Buy pro_monthly"
+            onPress={() => void buy("pro_monthly", { simulateAskToBuy: true })}
+          />
           <Action
             testID="refund-pro_unlock"
             label="Refund pro_unlock"

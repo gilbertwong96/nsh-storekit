@@ -172,7 +172,7 @@ Errors are `StoreKitError` in TSX (`code`, optional `domain` and `rawCode`) and 
 
 ## Behavior rules and caveats
 
-- **`purchase()` does not emit an update event.** It returns its own transaction result; `onTransactionUpdate` reports out-of-band transactions (renewals, Ask to Buy approvals, Family Sharing, other devices) exactly as StoreKit 2 does. Reconcile on launch with `currentEntitlements()` and `unfinished()`: `Transaction.updates` is not durable storage, and the native JS hub buffers at most 64 updates arrived before a listener.
+- **`purchase()` does not synthesize an update event**, but StoreKit itself may also deliver an in-app purchase or renewal through `Transaction.updates` (observed on device for `pro_monthly`). `onTransactionUpdate` forwards whatever StoreKit emits; handle updates idempotently by transaction id and finish only after delivering. Reconcile on launch with `currentEntitlements()` and `unfinished()`: `Transaction.updates` is not durable storage, and the native JS hub buffers at most 64 updates arrived before a listener.
 - **Grant only verified transactions; finish only after delivering.** Unverified transactions are returned with `verified: false`, their payload, JWS and `error`; the library never turns them into success or drops them. `finish(id)` resolves known transactions in the Swift cache, `Transaction.unfinished` or `Transaction.all` regardless of verification, so an unverified unfinished transaction can still be cleared and a repeated `finish` stays idempotent. Refunded transactions carry `revocationDateMs` and `revocationReason` (`developerIssue` / `other` / `upgradedToBundle`).
 - **Update listener task.** While a JS `onTransactionUpdate` listener is registered, the native module runs a delivery task started with `CallCx::start`; NSH keeps `Core::async_calls_pending` true for such tasks (the same workaround `nsh-extra/push` uses because the public `CallCx` has no listener-task starter). Stop listeners when they are no longer needed; the task ends when the last listener stops.
 - **Trials.** StoreKit has no trial for non-consumables: an app-side trial is the app's own logic. Subscription introductory offers are exposed in `Product.subscription` (`introductoryOffer`, `isEligibleForIntroOffer`), and promotional offers are passed to `purchase` as a server-signed compact JWS.
@@ -231,7 +231,7 @@ cd examples/demo
 
 ## Sandbox smoke testing
 
-`examples/sandbox` is the native StoreKit 2 counterpart: it uses the default Apple backend with bundle id `dev.nsh.storekit.demo` and product ids `pro_unlock`, `coins_100`, `pro_monthly`, runs a read-only probe on launch, and has buttons for purchase, restore (`sync`), and `finish`.
+`examples/sandbox` is the native StoreKit 2 counterpart: it uses the default Apple backend with bundle id `dev.nsh.storekit.demo` and product ids `pro_unlock`, `coins_100`, `pro_monthly`, runs a probe on launch (products, storefront, latest, `subscriptionStatus`, entitlements, unfinished, `appTransaction`), and has buttons for purchase, `simulateAskToBuy`, restore (`sync`), `finish` / `Finish all`, and a system refund request for `pro_unlock`.
 
 Prerequisites (manual, once):
 
@@ -253,8 +253,10 @@ The script uninstalls the previous copy, installs the packaged simulator app, la
 Interactive flows (the system purchase sheet cannot be confirmed by this script):
 
 - Tap **Buy** for a product, confirm the sheet, and check the purchase row and the `Unfinished transactions` section.
-- Tap **Restore (sync)**, **Finish** on an unfinished transaction, and watch the `update` row for `Transaction.updates`.
-- The app records `sandboxReport`, `sandboxLastPurchase`, and `sandboxLastUpdate` in `<app data>/Library/Application Support/nsh/dev.nsh.storekit.demo/storage.log` (and `storage.json` after flush).
+- Tap **Ask to Buy pro_monthly** to request `purchase(..., { simulateAskToBuy: true })`; approve/decline it in Settings → Developer → Sandbox Apple Account → Manage → Ask to Buy.
+- Tap **Restore (sync)**, **Finish** / **Finish all**, and watch the `update` row for `Transaction.updates`.
+- Tap **Refund pro_unlock** to present Apple's refund request sheet. In App Store Connect Sandbox the sheet may show Apple's known `Cannot Connect` issue (FB24527792); use `./scripts/storekit-refund-test.sh` for automated refund/revocation coverage.
+- The app records `sandboxReport`, `sandboxLastPurchase`, `sandboxLastUpdate`, `sandboxLastSync`, `sandboxLastFinish`, `sandboxLastFinishAll`, and `sandboxLastRefund` in `<app data>/Library/Application Support/nsh/dev.nsh.storekit.demo/storage.log` (and `storage.json` after flush).
 
 For hot development instead of a packaged app:
 

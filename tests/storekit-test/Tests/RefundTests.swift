@@ -49,10 +49,8 @@ final class RefundTests: XCTestCase {
         session.disableDialogs = true
         session.clearTransactions()
 
-        let collectorReady = expectation(description: "update listener ready")
         let collector = UpdateCollector()
         let updates = Task {
-            collectorReady.fulfill()
             for await result in Transaction.updates {
                 guard case .verified(let transaction) = result,
                       transaction.productID == "pro_unlock",
@@ -61,8 +59,9 @@ final class RefundTests: XCTestCase {
                 await collector.set(transaction)
             }
         }
-        XCTAssertEqual(XCTWaiter().wait(for: [collectorReady], timeout: 1), .completed)
         defer { updates.cancel() }
+        // Let the task subscribe to Transaction.updates before buying/refunding.
+        try await Task.sleep(nanoseconds: 300_000_000)
 
         let transaction = try await session.buyProduct(identifier: "pro_unlock")
         XCTAssertEqual(transaction.productID, "pro_unlock")

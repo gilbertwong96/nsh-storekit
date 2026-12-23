@@ -90,18 +90,32 @@ enum StoreKitBridge {
                     eligibility[group] = value
                     eligible = value
                 }
-                let winBack: [Product.SubscriptionOffer]
+                var winBack: [Product.SubscriptionOffer]
                 if #available(iOS 18.0, macOS 15.0, *) {
                     winBack = subscription.winBackOffers
                 } else {
                     winBack = []
                 }
+                let pricingOffers: [Product.SubscriptionOffer]
+                if #available(iOS 26.4, macOS 26.4, *) {
+                    pricingOffers = subscription.pricingTerms.flatMap { $0.subscriptionOffers }
+                } else {
+                    pricingOffers = []
+                }
+                let introductory = subscription.introductoryOffer
+                    ?? pricingOffers.first { subscriptionOfferType($0.type) == "introductory" }
+                let promotional = subscription.promotionalOffers.isEmpty
+                    ? pricingOffers.filter { subscriptionOfferType($0.type) == "promotional" }
+                    : subscription.promotionalOffers
+                if winBack.isEmpty {
+                    winBack = pricingOffers.filter { subscriptionOfferType($0.type) == "winBack" }
+                }
                 subscriptionOut = SubscriptionInfoOut(
                     subscriptionGroupId: group,
                     subscriptionPeriod: periodOut(subscription.subscriptionPeriod),
                     isEligibleForIntroOffer: eligible,
-                    introductoryOffer: subscription.introductoryOffer.map(subscriptionOfferOut),
-                    promotionalOffers: subscription.promotionalOffers.map(subscriptionOfferOut),
+                    introductoryOffer: introductory.map(subscriptionOfferOut),
+                    promotionalOffers: promotional.map(subscriptionOfferOut),
                     winBackOffers: winBack.map(subscriptionOfferOut)
                 )
             }
