@@ -4,9 +4,14 @@ version = "0.1.0"
 edition = "2024"
 license = "MIT"
 description = "StoreKit 2 for Native Shell apps: products, purchases, subscriptions, entitlements and transaction updates"
+repository = "https://github.com/gilbertwong96/nsh-storekit"
+documentation = "https://docs.rs/nsh-storekit"
+rust-version = "1.97"
 keywords = ["nshm", "nsh", "storekit", "in-app-purchases"]
+categories = ["api-bindings", "development-tools::ffi"]
 include = [
   "/Cargo.toml",
+  "/CHANGELOG.md",
   "/LICENSE",
   "/README.md",
   "/nsh.json",
@@ -14,7 +19,16 @@ include = [
   "/src/**",
   "/swift/**",
   "/tsx/**",
-  "/tests/**",
+  "/tests/apple.rs",
+  "/tests/errors.rs",
+  "/tests/models.rs",
+  "/tests/storekit.rs",
+  "/tests/swift_mapping.rs",
+  "/tests/swift_mapping.swift",
+  "/tests/storekit-test/Fixtures/refund.storekit",
+  "/tests/storekit-test/Host/HostApp.swift",
+  "/tests/storekit-test/Tests/RefundTests.swift",
+  "/tests/storekit-test/project.yml",
   "/examples/demo/App.tsx",
   "/examples/demo/nsh.json",
   "/examples/demo/tsconfig.json",
