@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  rust:
+    name: Rust (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo test
+
+  examples:
+    name: Examples and packaging
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: native-shell/setup-nsh@v1
+        with:
+          version: "0.10"
+      - run: nsh --version
+      - name: Type-check and test demo
+        run: |
+          cd examples/demo
+          nsh check
+          nsh test
+      - name: Type-check sandbox app
+        run: |
+          cd examples/sandbox
+          nsh check
+      - name: Package demo for iOS simulator
+        run: |
+          cd examples/demo
+          nsh package --target ios-simulator
+      - name: Package sandbox for iOS simulator
+        run: |
+          cd examples/sandbox
+          nsh package --target ios-simulator
+      - name: Package sandbox for macOS
+        run: |
+          cd examples/sandbox
+          nsh package --target macos
+
+  storekit-testing:
+    name: StoreKit Testing refund
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen
+      - run: ./scripts/storekit-refund-test.sh

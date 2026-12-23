@@ -1,3 +1,5 @@
+[![CI](https://github.com/gilbertwong96/nsh-storekit/actions/workflows/ci.yml/badge.svg)](https://github.com/gilbertwong96/nsh-storekit/actions/workflows/ci.yml)
+
 # nsh-storekit
 
 StoreKit 2 for [Native Shell](https://nsh.dev) (NSH) apps, in Rust and TSX: products, purchases, restores, entitlements, subscription status, renewal info, and `Transaction.updates`.
