@@ -20,6 +20,7 @@ const message = signal("starting");
 const lastUpdate = signal("no updates yet");
 const lastPurchase = signal("no purchase yet");
 const reportJson = signal("{}");
+const unlockTransactionId = signal("");
 
 function codeOf(error: unknown): string {
   if (
@@ -150,6 +151,9 @@ async function probe(): Promise<void> {
   for (const productId of PRODUCT_IDS) {
     try {
       const item = await store.latest(productId);
+      if (productId === "pro_unlock") {
+        unlockTransactionId.set(item?.payload.id ?? "");
+      }
       latest[productId] = item === null ? null : summarizeTransaction(item);
     } catch (error) {
       latest[productId] = {
@@ -240,6 +244,26 @@ async function buy(productId: string): Promise<void> {
   }
 }
 
+async function refundUnlock(): Promise<void> {
+  const transactionId = unlockTransactionId();
+  if (transactionId === "") {
+    message.set("no pro_unlock transaction to refund");
+    return;
+  }
+  message.set(`requesting refund ${transactionId}`);
+  const at = Date.now();
+  try {
+    const status = await store.requestRefund(transactionId);
+    message.set(`refund ${status}`);
+    await save("sandboxLastRefund", { at, transactionId, ok: true, status });
+    await probe();
+  } catch (error) {
+    const detail = detailOf(error);
+    message.set(`refund failed: ${detail.code} ${detail.domain ?? ""} ${detail.message}`);
+    await save("sandboxLastRefund", { at, transactionId, ok: false, error: detail.code, detail });
+  }
+}
+
 async function sync(): Promise<void> {
   message.set("syncing");
   const at = Date.now();
@@ -322,6 +346,11 @@ function App() {
         <View class="flex-row flex-wrap gap-2">
           <Action testID="probe" label="Probe" onPress={() => void probe()} />
           <Action testID="sync" label="Restore (sync)" onPress={() => void sync()} />
+          <Action
+            testID="refund-pro_unlock"
+            label="Refund pro_unlock"
+            onPress={() => void refundUnlock()}
+          />
         </View>
 
         <View class="gap-2">

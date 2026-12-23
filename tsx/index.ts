@@ -22,6 +22,7 @@ export type {
   PromotionalOffer,
   PurchaseOptions,
   PurchaseResult,
+  RefundRequestStatus,
   RenewalInfo,
   StoreKitBackend,
   Storefront,

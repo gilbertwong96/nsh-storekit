@@ -4,6 +4,7 @@ import type {
   Product,
   PurchaseOptions,
   PurchaseResult,
+  RefundRequestStatus,
   StoreKitBackend,
   Storefront,
   SubscriptionStatus,
@@ -292,6 +293,11 @@ export function memoryBackend(options: MemoryStoreKitOptions = {}): MemoryStoreK
       calls.push("appTransaction");
       ensureAvailable();
       return appTransaction;
+    },
+
+    async requestRefund(_transactionId): Promise<RefundRequestStatus> {
+      calls.push("requestRefund");
+      throw storeKitError("ERR_STOREKIT_UNSUPPORTED", "refund requests need the native store");
     },
 
     onTransactionUpdate(listener) {

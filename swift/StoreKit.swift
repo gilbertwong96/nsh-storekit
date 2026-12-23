@@ -1,5 +1,8 @@
 import Foundation
 import StoreKit
+#if os(iOS)
+import UIKit
+#endif
 
 enum StoreKitBridge {
     static func handle(method: String, request: String, reply: Reply) {
@@ -9,6 +12,18 @@ enum StoreKitBridge {
                     let decoded = try decodeRequest(PurchaseRequest.self, request)
                     let result = try await purchase(decoded)
                     reply.send(ok: true, json: try encodeJSON(result))
+                } catch {
+                    reply.send(ok: false, json: errorEnvelopeJSON(error))
+                }
+            }
+            return
+        }
+        if method == "refundRequest" {
+            Task { @MainActor in
+                do {
+                    let decoded = try decodeRequest(RefundRequest.self, request)
+                    let status = try await requestRefund(decoded)
+                    reply.send(ok: true, json: try encodeJSON(status))
                 } catch {
                     reply.send(ok: false, json: errorEnvelopeJSON(error))
                 }
@@ -159,6 +174,44 @@ enum StoreKitBridge {
         @unknown default:
             throw BridgeError("unknown", "unknown purchase result")
         }
+    }
+
+    @MainActor
+    static func requestRefund(_ request: RefundRequest) async throws -> String {
+#if os(iOS)
+        guard let id = UInt64(request.transactionId) else {
+            throw BridgeError("invalidArgument", "transactionId is not a decimal transaction id")
+        }
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        guard
+            let scene = scenes.first(where: { $0.activationState == .foregroundActive })
+                ?? scenes.first
+        else {
+            throw BridgeError("unsupported", "no foreground window scene for the refund request")
+        }
+        do {
+            let status = try await Transaction.beginRefundRequest(for: id, in: scene)
+            switch status {
+            case .success: return "success"
+            case .userCancelled: return "userCancelled"
+            @unknown default: return "unknown"
+            }
+        } catch let error as Transaction.RefundRequestError {
+            switch error {
+            case .duplicateRequest:
+                throw BridgeError(
+                    "invalidArgument",
+                    "a refund request for this transaction is already in progress"
+                )
+            case .failed:
+                throw BridgeError("failed", "the refund request failed")
+            @unknown default:
+                throw BridgeError("failed", "unknown refund request error")
+            }
+        }
+#else
+        throw BridgeError("unsupported", "refund requests require iOS")
+#endif
     }
 
     static func finish(_ request: FinishRequest) async throws {

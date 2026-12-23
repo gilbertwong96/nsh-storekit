@@ -218,6 +218,11 @@ pub(crate) async fn dispatch(
                 .await?;
             encode(method, &value)
         }
+        "refundRequest" => {
+            let request: TransactionIdRequest = parse_payload(method, payload_json)?;
+            let status = crate::platform::begin_refund_request(&request.transaction_id).await?;
+            encode(method, &status)
+        }
         other => Err(invalid(other, "unknown method")),
     }
 }
@@ -487,6 +492,7 @@ mod tests {
             original_purchase_date_ms: 1_700_000_000_000,
             expiration_date_ms: None,
             revocation_date_ms: None,
+            revocation_reason: None,
             is_upgraded: false,
             purchased_quantity: 1,
             ownership_type: "purchased".into(),
@@ -634,6 +640,7 @@ mod tests {
             ("latest", "{}"),
             ("subscriptionStatus", "{}"),
             ("purchase", "{}"),
+            ("refundRequest", "{}"),
         ] {
             let error = dispatch(&store, method, payload).await.unwrap_err();
             assert_eq!(

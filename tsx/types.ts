@@ -155,6 +155,8 @@ export interface AppTransactionOptions {
   refresh?: boolean;
 }
 
+export type RefundRequestStatus = "success" | "userCancelled" | (string & {});
+
 export interface StoreKitBackend {
   available(): boolean;
   canMakePayments(): boolean;
@@ -170,5 +172,6 @@ export interface StoreKitBackend {
   sync(): Promise<void>;
   storefront(): Promise<Storefront>;
   appTransaction(refresh: boolean): Promise<Verification<AppTransaction>>;
+  requestRefund(transactionId: string): Promise<RefundRequestStatus>;
   onTransactionUpdate(listener: (update: TransactionUpdate) => void): () => void;
 }

@@ -316,3 +316,10 @@ extern "C" fn on_event(payload: *const c_char) {
         Err(error) => log::warn!("nsh-storekit: dropped an invalid transaction update: {error}"),
     }
 }
+
+#[cfg(target_os = "ios")]
+pub(crate) async fn begin_refund_request(transaction_id: &str) -> Result<String, StoreKitError> {
+    let request = json(&serde_json::json!({ "transactionId": transaction_id }))?;
+    let json = rpc("refundRequest", request, false).await?;
+    parse::<String>(&json)
+}

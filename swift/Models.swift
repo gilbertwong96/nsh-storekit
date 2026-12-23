@@ -61,6 +61,10 @@ struct AppTransactionRequest: Decodable {
     let refresh: Bool?
 }
 
+struct RefundRequest: Decodable {
+    let transactionId: String
+}
+
 struct SubscriptionPeriodOut: Encodable {
     let unit: String
     let value: UInt32
@@ -116,6 +120,7 @@ struct TransactionOut: Encodable {
     let originalPurchaseDateMs: UInt64
     let expirationDateMs: UInt64?
     let revocationDateMs: UInt64?
+    let revocationReason: String?
     let isUpgraded: Bool
     let purchasedQuantity: UInt32
     let ownershipType: String
@@ -518,6 +523,14 @@ func transactionReason(_ transaction: Transaction) -> String? {
     return normalizeReason(transaction.reasonStringRepresentation)
 }
 
+func revocationReasonString(_ reason: Transaction.RevocationReason?) -> String? {
+    guard let reason else { return nil }
+    if reason == .developerIssue { return "developerIssue" }
+    if reason == .other { return "other" }
+    if reason == .upgradedToBundle { return "upgradedToBundle" }
+    return String(reason.rawValue)
+}
+
 func transactionOut(_ transaction: Transaction) -> TransactionOut {
     TransactionOut(
         id: String(transaction.id),
@@ -531,6 +544,7 @@ func transactionOut(_ transaction: Transaction) -> TransactionOut {
         originalPurchaseDateMs: ms(transaction.originalPurchaseDate),
         expirationDateMs: transaction.expirationDate.map(ms),
         revocationDateMs: transaction.revocationDate.map(ms),
+        revocationReason: revocationReasonString(transaction.revocationReason),
         isUpgraded: transaction.isUpgraded,
         purchasedQuantity: UInt32(max(0, transaction.purchasedQuantity)),
         ownershipType: ownershipTypeString(transaction.ownershipType),

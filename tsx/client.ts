@@ -6,6 +6,7 @@ import type {
   Product,
   PurchaseOptions,
   PurchaseResult,
+  RefundRequestStatus,
   StoreKitBackend,
   Storefront,
   SubscriptionStatus,
@@ -214,6 +215,21 @@ export class StoreKitClient {
     }
     try {
       return await this.backend.appTransaction(options.refresh === true);
+    } catch (error) {
+      throw asStoreKitError(error);
+    }
+  }
+
+  async requestRefund(transactionId: string): Promise<RefundRequestStatus> {
+    if (
+      typeof transactionId !== "string" ||
+      !/^[0-9]+$/.test(transactionId) ||
+      /\s/.test(transactionId)
+    ) {
+      invalid("requestRefund: transactionId must be a non-empty decimal transaction id");
+    }
+    try {
+      return await this.backend.requestRefund(transactionId);
     } catch (error) {
       throw asStoreKitError(error);
     }

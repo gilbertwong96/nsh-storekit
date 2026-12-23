@@ -29,3 +29,15 @@ pub(crate) fn start_update_events() -> Result<(), StoreKitError> {
         Ok(())
     }
 }
+
+#[cfg(target_os = "ios")]
+pub(crate) async fn begin_refund_request(transaction_id: &str) -> Result<String, StoreKitError> {
+    apple::begin_refund_request(transaction_id).await
+}
+
+#[cfg(not(target_os = "ios"))]
+pub(crate) async fn begin_refund_request(transaction_id: &str) -> Result<String, StoreKitError> {
+    let _ = transaction_id;
+    Err(StoreKitError::new(crate::ErrorKind::Unsupported)
+        .with_message("refund requests require iOS"))
+}

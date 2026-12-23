@@ -5,6 +5,7 @@ import type {
   Product,
   PurchaseOptions,
   PurchaseResult,
+  RefundRequestStatus,
   StoreKitBackend,
   Storefront,
   SubscriptionStatus,
@@ -97,6 +98,10 @@ class NativeBackend implements StoreKitBackend {
 
   appTransaction(refresh: boolean): Promise<Verification<AppTransaction>> {
     return this.call<Verification<AppTransaction>>("appTransaction", { refresh });
+  }
+
+  requestRefund(transactionId: string): Promise<RefundRequestStatus> {
+    return this.call<RefundRequestStatus>("refundRequest", { transactionId });
   }
 
   onTransactionUpdate(listener: (update: TransactionUpdate) => void): () => void {

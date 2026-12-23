@@ -163,6 +163,8 @@ pub struct Transaction {
     pub expiration_date_ms: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub revocation_date_ms: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub revocation_reason: Option<String>,
     pub is_upgraded: bool,
     #[serde(default = "default_purchased_quantity")]
     pub purchased_quantity: u32,

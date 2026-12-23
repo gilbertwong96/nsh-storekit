@@ -20,6 +20,7 @@ fn empty_transaction(id: &str) -> Transaction {
         original_purchase_date_ms: 1_700_000_000_000,
         expiration_date_ms: None,
         revocation_date_ms: None,
+        revocation_reason: None,
         is_upgraded: false,
         purchased_quantity: 1,
         ownership_type: "purchased".into(),

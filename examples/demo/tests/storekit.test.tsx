@@ -359,3 +359,16 @@ test("memory transactions carry purchasedQuantity and product order follows the 
     expect(result.transaction.payload.purchasedQuantity).toBe(1);
   }
 });
+
+test("requestRefund validates ids and memory backends report unsupported", async () => {
+  const store = createStoreKit({ backend: memoryBackend() });
+  await expect(store.requestRefund("")).rejects.toMatchObject({
+    code: "ERR_STOREKIT_INVALID_ARGUMENT",
+  });
+  await expect(store.requestRefund("123\n")).rejects.toMatchObject({
+    code: "ERR_STOREKIT_INVALID_ARGUMENT",
+  });
+  await expect(store.requestRefund("2000001282360643")).rejects.toMatchObject({
+    code: "ERR_STOREKIT_UNSUPPORTED",
+  });
+});
