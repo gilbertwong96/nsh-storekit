@@ -27,9 +27,15 @@ fi
 echo "using simulator: $DEVICE"
 
 (cd "$PROJECT_DIR" && xcodegen generate >/dev/null)
-xcodebuild test \
+LOG="$DERIVED/test.log"
+mkdir -p "$DERIVED"
+if ! xcodebuild test \
   -project "$PROJECT_DIR/StoreKitRefundTests.xcodeproj" \
   -scheme "$SCHEME" \
   -destination "platform=iOS Simulator,name=$DEVICE" \
-  -derivedDataPath "$DERIVED" \
-  -quiet
+  -derivedDataPath "$DERIVED" > "$LOG" 2>&1; then
+  echo "xcodebuild test failed; last log lines:" >&2
+  tail -80 "$LOG" >&2
+  exit 1
+fi
+grep -E "Test Case|Test Suite" "$LOG" | tail -10 || true

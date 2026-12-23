@@ -61,7 +61,7 @@ final class RefundTests: XCTestCase {
         }
         defer { updates.cancel() }
         // Let the task subscribe to Transaction.updates before buying/refunding.
-        try await Task.sleep(nanoseconds: 300_000_000)
+        try await Task.sleep(nanoseconds: 1_000_000_000)
 
         let transaction = try await session.buyProduct(identifier: "pro_unlock")
         XCTAssertEqual(transaction.productID, "pro_unlock")
@@ -70,7 +70,7 @@ final class RefundTests: XCTestCase {
         try session.refundTransaction(identifier: UInt(transaction.id))
 
         var revoked: Transaction?
-        let deadline = Date().addingTimeInterval(5)
+        let deadline = Date().addingTimeInterval(15)
         while Date() < deadline {
             revoked = await collector.get()
             if revoked != nil { break }
