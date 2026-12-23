@@ -24,6 +24,7 @@ include = [
   "/examples/sandbox/tsconfig.json",
   "/scripts/sandbox-smoke.sh",
   "/scripts/sandbox_report.py",
+  "/scripts/storekit-refund-test.sh",
 ]
 
 [package.metadata.nsh.ios]

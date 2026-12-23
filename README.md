@@ -133,6 +133,7 @@ The TSX `StoreKit` singleton and `createStoreKit({ backend })` expose the same m
 | `sync()` | `AppStore.sync()` restore |
 | `storefront()` | Current storefront (country code, id, optional currency) |
 | `appTransaction({ refresh? })` | App transaction (iOS 16+/macOS 13+; below returns `ERR_STOREKIT_UNSUPPORTED`) |
+| `requestRefund(transactionId)` | TSX/native only, iOS only: presents Apple's system refund request sheet for a transaction (Sandbox auto-approves); resolves `success` / `userCancelled` |
 | `onTransactionUpdate(listener)` | Returns an unsubscribe function; `Transaction.updates` |
 
 Every successful store result carries `Verification<T>`:
@@ -172,7 +173,7 @@ Errors are `StoreKitError` in TSX (`code`, optional `domain` and `rawCode`) and 
 ## Behavior rules and caveats
 
 - **`purchase()` does not emit an update event.** It returns its own transaction result; `onTransactionUpdate` reports out-of-band transactions (renewals, Ask to Buy approvals, Family Sharing, other devices) exactly as StoreKit 2 does. Reconcile on launch with `currentEntitlements()` and `unfinished()`: `Transaction.updates` is not durable storage, and the native JS hub buffers at most 64 updates arrived before a listener.
-- **Grant only verified transactions; finish only after delivering.** Unverified transactions are returned with `verified: false`, their payload, JWS and `error`; the library never turns them into success or drops them. `finish(id)` resolves known transactions in the Swift cache, `Transaction.unfinished` or `Transaction.all` regardless of verification, so an unverified unfinished transaction can still be cleared and a repeated `finish` stays idempotent.
+- **Grant only verified transactions; finish only after delivering.** Unverified transactions are returned with `verified: false`, their payload, JWS and `error`; the library never turns them into success or drops them. `finish(id)` resolves known transactions in the Swift cache, `Transaction.unfinished` or `Transaction.all` regardless of verification, so an unverified unfinished transaction can still be cleared and a repeated `finish` stays idempotent. Refunded transactions carry `revocationDateMs` and `revocationReason` (`developerIssue` / `other` / `upgradedToBundle`).
 - **Update listener task.** While a JS `onTransactionUpdate` listener is registered, the native module runs a delivery task started with `CallCx::start`; NSH keeps `Core::async_calls_pending` true for such tasks (the same workaround `nsh-extra/push` uses because the public `CallCx` has no listener-task starter). Stop listeners when they are no longer needed; the task ends when the last listener stops.
 - **Trials.** StoreKit has no trial for non-consumables: an app-side trial is the app's own logic. Subscription introductory offers are exposed in `Product.subscription` (`introductoryOffer`, `isEligibleForIntroOffer`), and promotional offers are passed to `purchase` as a server-signed compact JWS.
 - **Quantity.** `Transaction.purchasedQuantity` carries the purchased quantity (StoreKit 2 exposes it on every transaction; the Rust model decodes a missing field in older JSON as `1`). Use it to reconcile `purchase(productId, { quantity })` rather than assuming one unit.
@@ -193,6 +194,14 @@ cd examples/demo
 /Volumes/GILBERT/workspaces/rust/nsh/target/debug/nsh package --target ios-simulator
 /Volumes/GILBERT/workspaces/rust/nsh/target/debug/nsh package --target macos
 ```
+
+StoreKit Testing (Xcode + `xcodegen` + an iOS simulator) covers refunds/revocation without App Store Connect or network:
+
+```sh
+./scripts/storekit-refund-test.sh
+```
+
+It generates a tiny host app in `tests/storekit-test/`, loads `Fixtures/refund.storekit`, buys `pro_unlock` with `SKTestSession.buyProduct`, refunds it with `SKTestSession.refundTransaction`, and checks `Transaction.updates` revocation (`revocationDateMs` / `revocationReason`), removal from `currentEntitlements`, retention in `Transaction.all`, and the `swift/Models.swift` mapping (`transactionOut` / `transactionVerification`).
 
 Rust tests use `FakeBackend`; TSX tests and the demo use `memoryBackend`. On macOS, `tests/swift_mapping.rs` compiles `swift/Models.swift` with a Swift harness and runs it, covering the Swift mapping helpers (offer/mode/reason/state mapping, error envelopes, verification errors). No test contacts a real store account. On Apple hosts `build.rs` runs `swiftc` and links the static library, so compile/link errors surface there; real StoreKit behavior is verified in Sandbox/TestFlight with the checklist below.
 
