@@ -1,4 +1,5 @@
 [![CI](https://github.com/gilbertwong96/nsh-storekit/actions/workflows/ci.yml/badge.svg)](https://github.com/gilbertwong96/nsh-storekit/actions/workflows/ci.yml)
+[![codecov](https://codecov.io/gh/gilbertwong96/nsh-storekit/branch/main/graph/badge.svg)](https://codecov.io/gh/gilbertwong96/nsh-storekit)
 
 # nsh-storekit
 

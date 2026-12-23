@@ -37,11 +37,40 @@ jobs:
         run: |
           cd examples/demo
           nsh check
-          nsh test
+          nsh test --coverage
       - name: Type-check sandbox app
         run: |
           cd examples/sandbox
           nsh check
+      - name: Upload TSX coverage to Codecov
+        uses: codecov/codecov-action@v7
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: ./examples/demo/.nsh/coverage/lcov.info
+          flags: tsx
+          fail_ci_if_error: true
+
+  coverage:
+    name: Coverage
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: llvm-tools-preview
+      - uses: Swatinem/rust-cache@v2
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-llvm-cov
+      - name: Rust coverage
+        run: cargo llvm-cov --all-targets --lcov --output-path lcov.info
+      - name: Upload Rust coverage to Codecov
+        uses: codecov/codecov-action@v7
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: ./lcov.info
+          flags: rust
+          fail_ci_if_error: true
 
   apple:
     name: Apple (macOS)
