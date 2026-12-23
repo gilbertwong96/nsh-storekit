@@ -389,8 +389,8 @@ func transactionOfferType(_ type: Transaction.OfferType) -> String {
     if type == .introductory { return "introductory" }
     if type == .promotional { return "promotional" }
     if type == .code { return "code" }
-    if type == .winBack { return "winBack" }
-    if type == .retention { return "retention" }
+    if type.rawValue == 4 { return "winBack" }
+    if type.rawValue == 5 { return "retention" }
     return String(type.rawValue)
 }
 
@@ -447,7 +447,7 @@ func transactionOfferOut(_ transaction: Transaction) -> TransactionOfferOut? {
 func ownershipTypeString(_ type: Transaction.OwnershipType) -> String {
     if type == .purchased { return "purchased" }
     if type == .familyShared { return "familyShared" }
-    if type == .assigned { return "assigned" }
+    if type.rawValue == "ASSIGNED" { return "assigned" }
     return type.rawValue
 }
 
@@ -476,7 +476,7 @@ func expirationReasonString(_ reason: Product.SubscriptionInfo.RenewalInfo.Expir
     if reason == .didNotConsentToPriceIncrease { return "didNotConsentToPriceIncrease" }
     if reason == .productUnavailable { return "productUnavailable" }
     if reason == .unknown { return "unknown" }
-    if reason == .unbundled { return "unbundled" }
+    if reason.rawValue == 6 { return "unbundled" }
     return String(reason.rawValue)
 }
 
@@ -527,7 +527,7 @@ func revocationReasonString(_ reason: Transaction.RevocationReason?) -> String? 
     guard let reason else { return nil }
     if reason == .developerIssue { return "developerIssue" }
     if reason == .other { return "other" }
-    if reason == .upgradedToBundle { return "upgradedToBundle" }
+    if reason.rawValue == 2 { return "upgradedToBundle" }
     return String(reason.rawValue)
 }
 
@@ -659,7 +659,11 @@ func appTransactionOut(_ transaction: AppTransaction) -> AppTransactionOut {
         originalPurchaseDateMs: ms(transaction.originalPurchaseDate),
         environment: transaction.environment.rawValue,
         preorderDateMs: transaction.preorderDate.map(ms),
+        #if compiler(>=6.4)
         revocationDateMs: transaction.revocationDate.map(ms),
+        #else
+        revocationDateMs: nil,
+        #endif
         signedDateMs: ms(transaction.signedDate)
     )
 }
