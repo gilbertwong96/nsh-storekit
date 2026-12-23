@@ -2,21 +2,21 @@ name: StoreKitRefundTests
 options:
   bundleIdPrefix: dev.nsh.storekit
   deploymentTarget:
-    iOS: "17.0"
+    macOS: "14.0"
   createIntermediateGroups: true
 targets:
   Host:
     type: application
-    platform: iOS
+    platform: macOS
     sources: [Host]
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: dev.nsh.storekit.testhost
       GENERATE_INFOPLIST_FILE: YES
-      INFOPLIST_KEY_UILaunchScreen_Generation: YES
-      INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+      CODE_SIGN_STYLE: Manual
+      CODE_SIGN_IDENTITY: "-"
   StoreKitRefundTests:
     type: bundle.unit-test
-    platform: iOS
+    platform: macOS
     sources:
       - Tests
       - path: ../../swift/Models.swift
@@ -27,7 +27,9 @@ targets:
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: dev.nsh.storekit.tests
       GENERATE_INFOPLIST_FILE: YES
-      TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Host.app/Host"
+      TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Host.app/Contents/MacOS/Host"
       BUNDLE_LOADER: "$(TEST_HOST)"
+      CODE_SIGN_STYLE: Manual
+      CODE_SIGN_IDENTITY: "-"
       FRAMEWORK_SEARCH_PATHS: "$(DEVELOPER_LIBRARY_DIR)/Frameworks"
-      OTHER_LDFLAGS: ["-framework", "StoreKitTest"]
+      OTHER_LDFLAGS: ["-framework", "StoreKitTest", "-framework", "StoreKit"]

@@ -197,7 +197,7 @@ cd examples/demo
 /Volumes/GILBERT/workspaces/rust/nsh/target/debug/nsh package --target macos
 ```
 
-StoreKit Testing (Xcode + `xcodegen` + an iOS simulator) covers refunds/revocation without App Store Connect or network:
+StoreKit Testing (Xcode + `xcodegen` on macOS) covers refunds/revocation without App Store Connect or network:
 
 ```sh
 ./scripts/storekit-refund-test.sh

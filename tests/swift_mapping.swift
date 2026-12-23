@@ -26,7 +26,7 @@ struct SwiftMappingTests {
         check(transactionOfferType(.promotional) == "promotional", "tx offer promotional")
         check(transactionOfferType(.code) == "code", "tx offer code")
         check(transactionOfferType(.winBack) == "winBack", "tx offer winBack")
-        check(transactionOfferType(.retention) == "retention", "tx offer retention")
+        check(transactionOfferType(Transaction.OfferType(rawValue: 5)) == "retention", "tx offer retention")
         check(transactionOfferType(Transaction.OfferType(rawValue: 99)) == "99", "tx offer unknown raw")
 
         check(renewalStateString(.subscribed) == "subscribed", "state subscribed")
@@ -41,7 +41,7 @@ struct SwiftMappingTests {
         check(expirationReasonString(.didNotConsentToPriceIncrease) == "didNotConsentToPriceIncrease", "reason price")
         check(expirationReasonString(.productUnavailable) == "productUnavailable", "reason unavailable")
         check(expirationReasonString(.unknown) == "unknown", "reason unknown")
-        check(expirationReasonString(.unbundled) == "unbundled", "reason unbundled")
+        check(expirationReasonString(Product.SubscriptionInfo.RenewalInfo.ExpirationReason(rawValue: 6)) == "unbundled", "reason unbundled")
         check(expirationReasonString(Product.SubscriptionInfo.RenewalInfo.ExpirationReason(rawValue: 99)) == "99", "reason unknown raw")
         check(expirationReasonString(nil) == nil, "reason nil")
 

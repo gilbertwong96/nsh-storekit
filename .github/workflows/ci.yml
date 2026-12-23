@@ -11,14 +11,10 @@ permissions:
 
 jobs:
   rust:
-    name: Rust (${{ matrix.os }})
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+    name: Rust (ubuntu-latest)
+    runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
@@ -32,7 +28,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: native-shell/setup-nsh@v1
         with:
           version: "0.10"
@@ -47,10 +43,16 @@ jobs:
           cd examples/sandbox
           nsh check
 
-  storekit-testing:
-    name: StoreKit Testing refund
+  apple:
+    name: Apple (macOS)
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
-      - run: brew install xcodegen
-      - run: ./scripts/storekit-refund-test.sh
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Rust tests with the Swift bridge
+        run: cargo test
+      - name: Install xcodegen
+        run: brew install xcodegen
+      - name: StoreKit Testing refund
+        run: ./scripts/storekit-refund-test.sh
