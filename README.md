@@ -19,7 +19,7 @@ It is StoreKit 2 only. StoreKit 1, receipt validation servers, StoreKit UI helpe
 
 ## Requirements
 
-- NSH 0.10 or later.
+- NSH 0.11 or later.
 - iOS 15+ or macOS 14+ for real purchases; building for an Apple target needs Xcode (or Apple Command Line Tools for macOS builds) with `swiftc`.
 - Products and the Paid Applications agreement configured in App Store Connect. The crate needs no Info.plist keys or entitlements; it adds `-Wl,-rpath,/usr/lib/swift` for the Swift runtime on iOS.
 
@@ -31,7 +31,7 @@ In an NSH app:
 nsh add nsh-storekit
 ```
 
-Pin a version line with `nsh add nsh-storekit@0.1`.
+Pin a version line with `nsh add nsh-storekit@0.2`.
 
 Or add the crate to a Rust project:
 
@@ -255,7 +255,7 @@ Prerequisites (manual, once):
 Run the probe (builds, installs, launches, and waits for the report):
 
 ```sh
-# uses the local NSH 0.10 binary by default; override with NSH=... if needed
+# uses the local NSH 0.11 binary by default; override with NSH=... if needed
 ./scripts/sandbox-smoke.sh
 # or pick a simulator / required products while setting things up:
 SIMULATOR="iPhone 16" EXPECTED_PRODUCTS="coins_100" ./scripts/sandbox-smoke.sh

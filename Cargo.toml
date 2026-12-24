@@ -1,6 +1,6 @@
 [package]
 name = "nsh-storekit"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 license = "MIT"
 description = "StoreKit 2 for Native Shell apps: products, purchases, subscriptions, entitlements and transaction updates"
@@ -54,7 +54,7 @@ path = "src/lib.rs"
 
 [dependencies]
 log = "0.4"
-nsh-core = "0.10"
+nsh-core = "0.11"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tokio = { version = "1", default-features = false, features = ["sync"] }
