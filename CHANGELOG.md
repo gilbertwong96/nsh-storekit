@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## 0.3.0 - 2026-12-31
+
+### Breaking changes
+
+- Requires NSH 0.12 or later (`nsh-core = "0.12"`). Apps on NSH 0.11 should stay on 0.2.0.
+
+### Compatibility
+
+- Built for NSH 0.12.x, Rust 1.97 or later, and iOS 15+ or macOS 14+ for StoreKit functionality.
+
 ## 0.2.0 - 2026-12-23
 
 ### Breaking changes
